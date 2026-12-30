@@ -439,7 +439,7 @@ document.getElementById('install').onclick=()=>{
 }
 
 function sendHtml(res, code, html) {
-  res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html) });
+  res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'no-store' });
   res.end(html);
 }
 
