@@ -1,1 +1,103 @@
-# Magyar-addon-Nuvio-by-anzo
+# Magyar Addon — Nuvio/Stremio kiegészítő
+
+Magyar szinkronos filmeket és sorozatokat kereső addon Nuvióhoz és Stremióhoz,
+**saját üzemeltetésre**. A kiegészítő több magyar oldal találatait gyűjti össze
+egyetlen forráslistába, amikor egy filmet vagy epizódot megnyitsz.
+
+## Források (13)
+
+Filmezek, JobbMintATV, HDMozi, Videa, Indavideo, Filmvilág2, MédiaKlikk,
+OnlineFilmek, MeseFilm, Videakid, CineNuovo, FilmekSorozatok, Sorozatok.net.
+
+A források párhuzamosan futnak, időkorláttal és hibás forrás esetén
+automatikus kihagyással (circuit breaker), így egy oldal leállása nem viszi
+el az egész keresést.
+
+## Telepítés
+
+### Dockerrel (ajánlott)
+
+```bash
+cp .env.example .env   # töltsd ki a TMDB_API_KEY értékét
+docker compose up -d
+```
+
+### Node.js-szel közvetlenül
+
+Node 18 vagy újabb kell. Külső függőség nincs.
+
+```bash
+TMDB_API_KEY=... node server.js
+```
+
+### systemd szolgáltatásként
+
+Példa unit fájl: `deploy/magyar-addon.service`. Másold a kódot
+`/opt/magyar-addon` alá, a `.env` fájlt ugyanoda, majd:
+
+```bash
+sudo cp deploy/magyar-addon.service /etc/systemd/system/
+sudo systemctl enable --now magyar-addon
+```
+
+## Használat
+
+Vedd fel az addont a Nuvióban/Stremióban ezzel a címmel:
+
+```
+http://<a-géped-címe>:7010/manifest.json
+```
+
+Otthoni hálózaton ez a gép helyi IP-címe. Állapot és forrásonkénti
+statisztika: `http://<a-géped-címe>:7010/api/health`.
+
+### Katalógusok
+
+Az addon két katalógussort ad a Nuvio/Stremio kezdőképernyőjére:
+
+- **Magyar szinkronos film toplista**
+- **Magyar szinkronos sorozat toplista**
+
+A sorok a TMDB népszerűségi listájából készülnek magyar címekkel és
+plakátokkal (TMDB kulcs kell hozzá); a címekre kattintva az addon
+forrásai keresnek magyar szinkronos találatot. A katalógusokban
+keresni is lehet.
+
+### Beállítási oldal
+
+A `http://<a-géped-címe>:7010/configure` oldalon forrásonként ki-be
+kapcsolhatod a keresést, beállíthatod a találatok sorrendjét (forrás
+vagy minőség szerint) és a forrásonkénti maximum találatszámot. A
+beállítás a manifest címébe kódolódik, így a telepítés/frissítés gomb
+az egyéni címmel veszi fel az addont; külön fiók nem kell hozzá.
+
+## Beállítások (környezeti változók)
+
+| Változó | Alapérték | Leírás |
+|---|---|---|
+| `PORT` | `7010` | A szolgáltatás portja |
+| `TMDB_API_KEY` | — | TMDB API kulcs a magyar címekhez (opcionális, de ajánlott) |
+| `HOST_URL` | `http://127.0.0.1:PORT` | Az addon saját címe, ha eltér |
+
+TMDB kulcs nélkül a metaadat a Cinemetáról jön, angol címmel, ami
+kevesebb találatot adhat.
+
+## Korlátok, tudnivalók
+
+- **Otthoni üzemeltetésre készült.** Több forrásoldal IP-cím alapján szűr,
+  ezért adatközpontból (pl. felhős tárhelyről) kevesebb forrás működhet,
+  mint otthoni kapcsolatról.
+- A forrásoldalak szerkezete időnként változik; ilyenkor az adott forrás
+  találatai elmaradhatnak, amíg a modulját nem frissítik.
+- Az addon nem tárol és nem szolgáltat videót: a találatok a forrásoldalak
+  saját lejátszóira mutatnak.
+
+## Eredet
+
+A teljes kód saját fejlesztés: a szerver, a vezérlés, a cache- és
+hibakezelés, valamint mind a 13 forrásmodul a forrásoldalak nyilvános
+szerkezete alapján készült.
+
+## Licenc
+
+MIT — lásd a `LICENSE` fájlt.
