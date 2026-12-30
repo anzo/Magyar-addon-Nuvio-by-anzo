@@ -68,8 +68,11 @@ keresni is lehet.
 A `http://<a-géped-címe>:7010/configure` oldalon forrásonként ki-be
 kapcsolhatod a keresést, beállíthatod a találatok sorrendjét (forrás
 vagy minőség szerint) és a forrásonkénti maximum találatszámot. A
-beállítás a manifest címébe kódolódik, így a telepítés/frissítés gomb
-az egyéni címmel veszi fel az addont; külön fiók nem kell hozzá.
+beállítás a manifest címébe kódolódik. A „Cím másolása” gombbal
+másold ki az egyéni manifest címet, majd Nuvióban a Beállítások →
+Addons menüben add hozzá címmel, a régi változatot pedig töröld.
+A „Telepítés Stremióban” gomb csak Stremióban működik. Külön fiók
+nem kell hozzá.
 
 ## Beállítások (környezeti változók)
 

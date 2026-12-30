@@ -342,7 +342,7 @@ async function getMetaDetail(type, rawId) {
 
 const manifest = {
   id: 'hu.sajat.magyar-addon',
-  version: '0.3.0',
+  version: '0.3.1',
   name: 'Saját Magyar Streaming',
   description: 'Saját üzemeltetésű magyar szinkronos források, beállítási oldallal',
   resources: ['catalog', 'meta', 'stream'],
@@ -381,7 +381,9 @@ main{max-width:560px;margin:0 auto}h1{font-size:22px}h2{font-size:16px;margin-to
 .row{display:block;padding:8px 10px;background:#1e2128;border-radius:8px;margin:6px 0;cursor:pointer}
 select,input[type=number]{background:#1e2128;color:#eee;border:1px solid #444;border-radius:8px;padding:8px}
 button{background:#7c3aed;color:#fff;border:0;border-radius:8px;padding:12px 20px;font-size:16px;cursor:pointer;margin-top:24px}
-code{display:block;word-break:break-all;background:#1e2128;padding:10px;border-radius:8px;margin-top:12px}
+button.secondary{background:#2a2e38}
+textarea{width:100%;box-sizing:border-box;background:#1e2128;color:#eee;border:1px solid #444;border-radius:8px;padding:10px;margin-top:12px;font-family:monospace;font-size:13px}
+.note{color:#bbb;line-height:1.5}ol{line-height:1.6;padding-left:22px}
 a{color:#b79cff}
 </style></head><body><main>
 <h1>Saját Magyar Streaming — beállítások</h1>
@@ -395,8 +397,18 @@ a{color:#b79cff}
 </select>
 <h2>Maximum találat forrásonként (0 = korlátlan)</h2>
 <input type="number" id="max" min="0" max="50" value="${cfg.maxPerSource}">
-<br><button id="install">Telepítés / frissítés</button>
-<code id="url"></code>
+<br><button id="copy">Cím másolása</button>
+<textarea id="url" rows="3" readonly></textarea>
+<p id="copied" class="note" aria-live="polite"></p>
+<h2>Kézi felvétel Nuvióba</h2>
+<ol>
+<li>Állítsd be a forrásokat, majd nyomd meg a „Cím másolása” gombot.</li>
+<li>Nuvióban: Beállítások → Addons → addon hozzáadása címmel, illeszd be a másolt manifest címet.</li>
+<li>A régi változatot töröld ugyanott, hogy ne duplázódjon.</li>
+</ol>
+<p class="note">A beállítás a manifest címébe kódolódik: minden változtatáshoz új címet kell felvenni.</p>
+<button id="install" class="secondary">Telepítés Stremióban</button>
+<p class="note">Ez a gomb csak Stremióban működik, Nuvióban a fenti kézi felvételt használd.</p>
 <script>
 function currentConfig(){
   const off=[...document.querySelectorAll('[data-source]')].filter(c=>!c.checked).map(c=>c.dataset.source);
@@ -410,8 +422,15 @@ function manifestUrl(){
   const empty=cfg.off.length===0&&cfg.maxPerSource===0&&cfg.sort==='source';
   return location.origin+(empty?'':'/'+encoded)+'/manifest.json';
 }
-function refresh(){document.getElementById('url').textContent=manifestUrl();}
+function refresh(){document.getElementById('url').value=manifestUrl();document.getElementById('copied').textContent='';}
 document.addEventListener('change',refresh);refresh();
+document.getElementById('copy').onclick=async()=>{
+  const field=document.getElementById('url');
+  field.select();field.setSelectionRange(0,field.value.length);
+  try{await navigator.clipboard.writeText(field.value);}
+  catch(e){document.execCommand('copy');}
+  document.getElementById('copied').textContent='Cím másolva: '+field.value;
+};
 document.getElementById('install').onclick=()=>{
   location.href='stremio://'+manifestUrl().replace(/^https?:\/\//,'');
 };
