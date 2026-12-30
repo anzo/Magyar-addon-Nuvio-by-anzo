@@ -237,11 +237,16 @@ function deriveVideaNonce(xt) {
 
 async function resolveVidea(url, referer) {
   let id = null;
+  let param = 'v'; // f= alakú fájlazonosítónál a paramétert meg kell őrizni
   let host = 'videa.hu';
   try {
     const u = new URL(url);
     host = u.hostname.toLowerCase().replace(/^www\./, '');
-    id = u.searchParams.get('v') || u.searchParams.get('f');
+    id = u.searchParams.get('v');
+    if (!id && u.searchParams.get('f')) {
+      id = u.searchParams.get('f');
+      param = 'f';
+    }
     if (!id) {
       const pm = u.pathname.match(/\/player\/v\/([^/?#]+)/);
       if (pm) id = pm[1];
@@ -255,7 +260,7 @@ async function resolveVidea(url, referer) {
   }
   if (!id) return null;
 
-  const playerUrl = `https://${host}/player?v=${encodeURIComponent(id)}`;
+  const playerUrl = `https://${host}/player?${param}=${encodeURIComponent(id)}`;
   const page = await fetchText(playerUrl, referer || url);
   if (!page) return null;
   const xtMatch = page.match(/var _xt\s*=\s*"([^"]+)"/);
@@ -271,7 +276,7 @@ async function resolveVidea(url, referer) {
   for (let i = 0; i < 8; i++) {
     seed += seedChars[Math.floor(Math.random() * seedChars.length)];
   }
-  const xmlUrl = `https://${host}/player/xml?v=${encodeURIComponent(id)}` +
+  const xmlUrl = `https://${host}/player/xml?${param}=${encodeURIComponent(id)}` +
     `&_s=${seed}&_t=${encodeURIComponent(derived.slice(0, 16))}&start=0`;
   // Az x-videa-xs válaszfejléc a dekódolókulcshoz kell, ezért itt nem
   // elég a fetchText (az csak a törzset adja vissza).
@@ -382,17 +387,54 @@ async function resolveOkRu(url, referer) {
   return direct.length ? direct[0] : null;
 }
 
+// VOE lejátszó: a forrás kódolt JSON-ban van egy scriptben.
+// Dekódolás: jelölőpárok eltávolítása, ROT13, base64, karakterenként
+// -3 eltolás, fordítás, base64 -> JSON a source/hls mezővel.
+function decodeVoePage(page) {
+  try {
+    for (const m of page.matchAll(/<script[^>]*>(\[\s*"[\s\S]*?"\s*\])\s*;?<\/script>/g)) {
+      let arr;
+      try { arr = JSON.parse(m[1]); } catch { continue; }
+      if (!Array.isArray(arr) || !arr.every((x) => typeof x === 'string')) continue;
+      let enc = arr.join('');
+      if (!enc.includes('*~')) continue;
+      for (const pat of ['@$', '^^', '~@', '%?', '*~', '!!', '#&']) {
+        enc = enc.split(pat).join('');
+      }
+      const rot13 = enc.replace(/[a-zA-Z]/g, (ch) => {
+        const base = ch <= 'Z' ? 65 : 97;
+        return String.fromCharCode(((ch.charCodeAt(0) - base + 13) % 26) + base);
+      });
+      const shifted = Buffer.from(rot13, 'base64').toString('latin1')
+        .split('').map((ch) => String.fromCharCode(ch.charCodeAt(0) - 3)).join('');
+      const json = Buffer.from(shifted.split('').reverse().join(''), 'base64').toString('utf8');
+      const data = JSON.parse(json);
+      const src = data.source || data.hls || data.file;
+      if (src && /^https?:\/\//.test(src)) return unescapeUrl(src);
+    }
+  } catch { /* nem VOE oldal */ }
+  return null;
+}
+
 // VOE és egyéb fájlmegosztó lejátszók: a lejátszóoldal scriptjeiben
 // szereplő hls/mp4 forrásokat keressük.
 async function resolveGenericEmbed(url, referer) {
-  const page = await fetchText(url, referer);
+  let page = await fetchText(url, referer);
   if (!page) return null;
+  // JS átirányítás (pl. voe.sx -> aktuális VOE domain)
+  const redir = page.match(/window\.location\.href\s*=\s*'(https?:\/\/[^']+\/e\/[^']+)'/);
+  if (redir && redir[1] !== url) {
+    const target = await fetchText(redir[1], url);
+    if (target) page = target;
+  }
+  const voe = decodeVoePage(page);
+  if (voe) return voe;
   const labelled = page.match(/['"](?:hls|mp4|file|src)['"]\s*:\s*['"](https?:[^'"]+)['"]/i);
   if (labelled) {
     const u = unescapeUrl(labelled[1]);
     if (/\.(?:mp4|m3u8)(\?|$)/.test(u)) return u;
   }
-  const direct = directStreamsIn(page);
+  const direct = directStreamsIn(page).filter((u) => !u.includes('test-videos.co.uk'));
   if (!direct.length) return null;
   // m3u8 előnyben, azon belül a leghosszabb (jellemzően minőségi) URL.
   const hls = direct.filter((u) => u.includes('.m3u8'));
@@ -836,4 +878,4 @@ function makeWpScraper({ base, name, sourceId }) {
   };
 }
 
-module.exports = { makeWpScraper };
+module.exports = { makeWpScraper, resolveEmbed };

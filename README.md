@@ -4,10 +4,11 @@ Magyar szinkronos filmeket és sorozatokat kereső addon Nuvióhoz és Stremióh
 **saját üzemeltetésre**. A kiegészítő több magyar oldal találatait gyűjti össze
 egyetlen forráslistába, amikor egy filmet vagy epizódot megnyitsz.
 
-## Források (13)
+## Források (17)
 
 Filmezek, JobbMintATV, HDMozi, Videa, Indavideo, Filmvilág2, MédiaKlikk,
-OnlineFilmek, MeseFilm, Videakid, CineNuovo, FilmekSorozatok, Sorozatok.net.
+OnlineFilmek, MeseFilm, Videakid, CineNuovo, FilmekSorozatok, Sorozatok.net,
+Mozikatalógus, Filmi.hu, OnlineFilmekIngyen, Sorozat.cc.
 
 A források párhuzamosan futnak, időkorláttal és hibás forrás esetén
 automatikus kihagyással (circuit breaker), így egy oldal leállása nem viszi
@@ -121,8 +122,19 @@ kevesebb találatot adhat.
 ## Eredet
 
 A teljes kód saját fejlesztés: a szerver, a vezérlés, a cache- és
-hibakezelés, valamint mind a 13 forrásmodul a forrásoldalak nyilvános
+hibakezelés, valamint mind a 17 forrásmodul a forrásoldalak nyilvános
 szerkezete alapján készült.
+
+## Változások
+
+### 0.4.0
+
+- Négy új forrás saját implementációval: Mozikatalógus, Filmi.hu,
+  OnlineFilmekIngyen, Sorozat.cc (összesen 17 forrás). A beállítási
+  oldalon ezek is kapcsolhatók.
+- VOE lejátszó feloldása (kódolt forrás-JSON dekódolása, JS
+  átirányítás követése).
+- Videa `f=` alakú beágyazások feloldása.
 
 ## Licenc
 

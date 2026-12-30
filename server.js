@@ -22,6 +22,10 @@ const SOURCES = [
   { id: 'cinenuovo', name: 'CineNuovo', fn: makeWpScraper({ base: 'https://www.cinenuovo.hu', name: 'CineNuovo', sourceId: 'cinenuovo' }), timeout: 14000 },
   { id: 'filmeksorozatok', name: 'FilmekSorozatok', fn: makeWpScraper({ base: 'https://filmeksorozatok.hu', name: 'FilmekSorozatok', sourceId: 'filmeksorozatok' }), timeout: 14000 },
   { id: 'sorozatoknet', name: 'Sorozatok.net', fn: require('./src/scrapers/sorozatok_net').scrapeSorozatokNet, timeout: 8000 },
+  { id: 'mozikatalogus', name: 'Mozikatalógus', fn: require('./src/scrapers/mozikatalogus').scrapeMozikatalogus, timeout: 12000 },
+  { id: 'filmi', name: 'Filmi.hu', fn: require('./src/scrapers/filmi').scrapeFilmi, timeout: 10000 },
+  { id: 'onlinefilmekingyen', name: 'OnlineFilmekIngyen', fn: require('./src/scrapers/onlinefilmekingyen').scrapeOnlineFilmekIngyen, timeout: 14000 },
+  { id: 'sorozatcc', name: 'Sorozat.cc', fn: require('./src/scrapers/sorozatcc').scrapeSorozatCc, timeout: 14000 },
 ];
 
 const stats = {};
@@ -242,6 +246,8 @@ const SOURCE_DOMAINS = {
   'MédiaKlikk': 'mediaklikk.hu', OnlineFilmek: 'filmpont.hu',
   MeseFilm: 'mese-film.hu', Videakid: 'videakid.hu', CineNuovo: 'cinenuovo.hu',
   FilmekSorozatok: 'filmeksorozatok.hu', 'Sorozatok.net': 'sorozatok.net',
+  'Mozikatalógus': 'mozikatalogus.hu', 'Filmi.hu': 'filmi.hu',
+  OnlineFilmekIngyen: 'onlinefilmekingyen1.com', 'Sorozat.cc': 'sorozat.cc',
 };
 
 function decorateStreams(meta, streams) {
@@ -270,7 +276,8 @@ function decorateStreams(meta, streams) {
     const hasSub = /\bfelirat/.test(audioText);
     const hungarianBroadcast = ['Filmezek', 'JobbMintATV', 'HDMozi', 'Filmvilág2',
       'MédiaKlikk', 'OnlineFilmek', 'MeseFilm', 'Videakid', 'CineNuovo',
-      'FilmekSorozatok', 'Sorozatok.net'].includes(source);
+      'FilmekSorozatok', 'Sorozatok.net', 'Mozikatalógus', 'Filmi.hu',
+      'OnlineFilmekIngyen', 'Sorozat.cc'].includes(source);
     const audio = hasDub && hasSub ? 'Magyar szinkron + felirat'
       : hasSub ? 'Magyar felirat'
       : (hasDub || hungarianBroadcast) ? 'Magyar szinkron'
@@ -409,7 +416,7 @@ async function getMetaDetail(type, rawId) {
 
 const manifest = {
   id: 'hu.sajat.magyar-addon',
-  version: '0.3.3',
+  version: '0.4.0',
   name: 'Saját Magyar Streaming',
   description: 'Saját üzemeltetésű magyar szinkronos források, beállítási oldallal',
   resources: ['catalog', 'meta', 'stream'],
