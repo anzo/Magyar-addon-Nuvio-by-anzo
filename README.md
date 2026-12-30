@@ -1,7 +1,8 @@
 # Magyar Addon — Nuvio/Stremio kiegészítő
 
 Magyar szinkronos filmeket és sorozatokat kereső addon Nuvióhoz és Stremióhoz,
-**saját üzemeltetésre**. A kiegészítő több magyar oldal találatait gyűjti össze
+**saját üzemeltetésre**, valamint Nuvio **bővítményként** (plugin),
+szerver nélkül is. A kiegészítő több magyar oldal találatait gyűjti össze
 egyetlen forráslistába, amikor egy filmet vagy epizódot megnyitsz.
 
 ## Források (17)
@@ -14,7 +15,42 @@ A források párhuzamosan futnak, időkorláttal és hibás forrás esetén
 automatikus kihagyással (circuit breaker), így egy oldal leállása nem viszi
 el az egész keresést.
 
-## Telepítés
+## Bővítmény (plugin) változat — szerver nélkül
+
+Ugyanez a 17 forrás Nuvio **bővítményként** is elérhető. Ilyenkor
+nem kell saját szerver és nem kell Vercel sem: a keresés a
+készülékeden fut, a te otthoni IP-címedről, ezért az IP-szűréses
+oldalak is jobban működnek. Csak forrást ad, katalógust nem, és csak
+a GitHubról telepített (full) Nuvio változatban működik, áruházasban
+nem.
+
+Telepítés Nuvióban: **Beállítások → Tartalom és felfedezés →
+Bővítmények → Repository hozzáadása**, majd add meg ezt a címet:
+
+```
+https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/plugin/manifest.json
+```
+
+Frissítés után kapcsold be a **„Magyar Addon (összes forrás)”**
+providert. A forrásonkénti providerek alapból ki vannak kapcsolva:
+azokat csak akkor kapcsold be, ha az összesített helyett egy-egy
+oldalt szeretnél külön használni, különben a találatok duplázódnak.
+Az összesített provider beállításaiban forrásonként is ki-be
+kapcsolhatod a keresést.
+
+A magyar címeket a bővítmény kulcs nélkül is megtalálja (Wikidata
+alapján). Ha pontosabb címegyezést szeretnél, a provider
+beállításaiban megadhatod a saját TMDB API kulcsodat
+(https://www.themoviedb.org/settings/api); a kulcs csak a
+készülékeden tárolódik.
+
+Fejlesztőknek: a provider csomagok a `plugin/providers/` mappában
+vannak, forrásuk a `plugin/src/` alatt, a közös forrásmodulokkal
+együtt. Újraépítés: `node plugin/build.mjs` (esbuild kell hozzá).
+Teszt szimulált futtatóban:
+`node plugin/test/run.cjs plugin/providers/magyar-addon-osszes.js 438631 movie`.
+
+## Telepítés (kiegészítő, saját üzemeltetés)
 
 ### Dockerrel (ajánlott)
 
@@ -126,6 +162,13 @@ hibakezelés, valamint mind a 17 forrásmodul a forrásoldalak nyilvános
 szerkezete alapján készült.
 
 ## Változások
+
+### Bővítmény 1.0.0
+
+- Nuvio bővítmény (plugin) változat ugyanazzal a 17 forrással:
+  szerver és Vercel nélkül, a készüléken futva. Repository cím a
+  fenti „Bővítmény (plugin) változat” szakaszban. A kiegészítő
+  változat változatlanul működik tovább.
 
 ### 0.4.0
 

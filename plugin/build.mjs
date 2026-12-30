@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+/*
+ * Bővítmény (plugin) csomagok építése.
+ *
+ * Minden forrás külön provider fájlt kap a plugin/providers/ mappában,
+ * plusz egy „összes forrás” providert. A fájlok önállóak (a közös
+ * forrásmodulok és a környezeti pótlások bele vannak csomagolva), és
+ * ES2015-re vannak lefordítva, mert a Nuvio futtatója (QuickJS/Hermes)
+ * nem mindenhol fogadja el az async/await szintaxist.
+ *
+ * Használat: node plugin/build.mjs
+ * (esbuild kell hozzá: helyi telepítés vagy npx.)
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const entriesDir = join(here, '.entries');
+const providersDir = join(here, 'providers');
+
+const SOURCES = [
+  // [id, név, domain, időkorlát ms, függvény-kifejezés az entry fájlhoz]
+  ['filmezek', 'Filmezek', 'filmezek.com', 9000, "require('../../src/scrapers/filmezek').scrapeFilmezek"],
+  ['jobbmintatv', 'JobbMintATV', 'jobbmintatv.pro', 14000, "require('../../src/scrapers/jobbmintatv').scrapeJobbMintATV"],
+  ['hdmozi', 'HDMozi', 'hdmozi.hu', 9000, "require('../../src/scrapers/hdmozi').scrapeHDMozi"],
+  ['videa', 'Videa', 'videa.hu', 9000, "require('../../src/scrapers/videa').scrapeVidea"],
+  ['indavideo', 'Indavideo', 'indavideo.hu', 9000, "require('../../src/scrapers/indavideo').scrapeIndavideo"],
+  ['filmvilag2', 'Filmvilág2', 'onlinefilmvilag2.eu', 9000, "require('../../src/scrapers/filmvilag').scrapeFilmvilag"],
+  ['mediaklikk', 'MédiaKlikk', 'mediaklikk.hu', 9000, "require('../../src/scrapers/mediaklikk').scrapeMediaKlikk"],
+  ['onlinefilmek', 'OnlineFilmek', 'filmpont.hu', 13000, "require('../../src/scrapers/onlinefilmek').scrapeOnlineFilmek"],
+  ['mesefilm', 'MeseFilm', 'mese-film.hu', 9000, "require('../../src/scrapers/mesefilm').scrapeMeseFilm"],
+  ['videakid', 'Videakid', 'videakid.hu', 9000, "require('../../src/scrapers/videakid').scrapeVideakid"],
+  ['cinenuovo', 'CineNuovo', 'cinenuovo.hu', 15000, "require('../../src/scrapers/wp_embed').makeWpScraper({ base: 'https://www.cinenuovo.hu', name: 'CineNuovo', sourceId: 'cinenuovo' })"],
+  ['filmeksorozatok', 'FilmekSorozatok', 'filmeksorozatok.hu', 15000, "require('../../src/scrapers/wp_embed').makeWpScraper({ base: 'https://filmeksorozatok.hu', name: 'FilmekSorozatok', sourceId: 'filmeksorozatok' })"],
+  ['sorozatoknet', 'Sorozatok.net', 'sorozatok.net', 9000, "require('../../src/scrapers/sorozatok_net').scrapeSorozatokNet"],
+  ['mozikatalogus', 'Mozikatalógus', 'mozikatalogus.hu', 13000, "require('../../src/scrapers/mozikatalogus').scrapeMozikatalogus"],
+  ['filmi', 'Filmi.hu', 'filmi.hu', 11000, "require('../../src/scrapers/filmi').scrapeFilmi"],
+  ['onlinefilmekingyen', 'OnlineFilmekIngyen', 'onlinefilmekingyen1.com', 15000, "require('../../src/scrapers/onlinefilmekingyen').scrapeOnlineFilmekIngyen"],
+  ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 15000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
+];
+
+const VERSION = '1.0.0';
+
+function allEntrySource() {
+  return [
+    "'use strict';",
+    "const { makeProvider, publish } = require('../src/provider');",
+    "const { SOURCES } = require('../src/sources');",
+    'publish(makeProvider(SOURCES));',
+    '',
+  ].join('\n');
+}
+
+function singleEntrySource([id, name, domain, timeout, fnExpr]) {
+  return [
+    "'use strict';",
+    "const { makeProvider, publish } = require('../src/provider');",
+    `publish(makeProvider([{ id: ${JSON.stringify(id)}, name: ${JSON.stringify(name)}, ` +
+      `domain: ${JSON.stringify(domain)}, timeout: ${timeout}, fn: ${fnExpr} }]));`,
+    '',
+  ].join('\n');
+}
+
+function bundle(entryFile, outFile) {
+  const args = [
+    entryFile,
+    '--bundle',
+    '--platform=neutral',
+    '--format=iife',
+    '--target=es2015',
+    `--outfile=${outFile}`,
+    '--log-level=warning',
+  ];
+  try {
+    execFileSync('esbuild', args, { stdio: 'inherit' });
+  } catch {
+    execFileSync('npx', ['-y', 'esbuild', ...args], { stdio: 'inherit' });
+  }
+}
+
+mkdirSync(entriesDir, { recursive: true });
+mkdirSync(providersDir, { recursive: true });
+
+const scrapers = [];
+
+// Összes forrás egy providerben — ez az alapértelmezett, így a
+// metaadat-feloldás és a keresés egy körben történik.
+writeFileSync(join(entriesDir, 'magyar-addon-osszes.js'), allEntrySource());
+bundle(join(entriesDir, 'magyar-addon-osszes.js'), join(providersDir, 'magyar-addon-osszes.js'));
+scrapers.push({
+  id: 'magyar-addon-osszes',
+  name: 'Magyar Addon (összes forrás)',
+  description: '17 magyar forrás egyben: magyar szinkronos filmek és sorozatok, szerver nélkül, a készüléken keresve.',
+  version: VERSION,
+  author: 'anzo',
+  supportedTypes: ['movie', 'tv'],
+  filename: 'providers/magyar-addon-osszes.js',
+  enabled: true,
+  hasSettings: true,
+  formats: ['mp4', 'm3u8'],
+  contentLanguage: ['hu'],
+});
+
+// Forrásonkénti providerek, alapból kikapcsolva: aki csak egy-egy
+// oldalt szeretne, kapcsolja be az összesített helyett (különben a
+// találatok duplázódnak).
+for (const source of SOURCES) {
+  const [id, name, domain] = source;
+  writeFileSync(join(entriesDir, `${id}.js`), singleEntrySource(source));
+  bundle(join(entriesDir, `${id}.js`), join(providersDir, `${id}.js`));
+  scrapers.push({
+    id,
+    name,
+    description: `${name} magyar forrás a Magyar Addonból.`,
+    version: VERSION,
+    author: 'anzo',
+    supportedTypes: ['movie', 'tv'],
+    filename: `providers/${id}.js`,
+    enabled: false,
+    hasSettings: true,
+    formats: ['mp4', 'm3u8'],
+    logo: `https://www.google.com/s2/favicons?domain=${domain}&sz=128`,
+    contentLanguage: ['hu'],
+  });
+}
+
+const manifest = {
+  name: 'Magyar Addon bővítmény',
+  version: VERSION,
+  scrapers,
+};
+writeFileSync(join(here, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+rmSync(entriesDir, { recursive: true, force: true });
+console.log(`Kész: ${scrapers.length} provider, plugin/manifest.json`);

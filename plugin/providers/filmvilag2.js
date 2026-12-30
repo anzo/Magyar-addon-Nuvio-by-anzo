@@ -1,0 +1,1368 @@
+"use strict";
+(() => {
+  var __defProp = Object.defineProperty;
+  var __defProps = Object.defineProperties;
+  var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+  var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+  var __commonJS = (cb, mod) => function __require() {
+    try {
+      return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+    } catch (e) {
+      throw mod = 0, e;
+    }
+  };
+  var __async = (__this, __arguments, generator) => {
+    return new Promise((resolve, reject) => {
+      var fulfilled = (value) => {
+        try {
+          step(generator.next(value));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      var rejected = (value) => {
+        try {
+          step(generator.throw(value));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+      step((generator = generator.apply(__this, __arguments)).next());
+    });
+  };
+
+  // plugin/src/shims.js
+  var require_shims = __commonJS({
+    "plugin/src/shims.js"(exports, module) {
+      "use strict";
+      var root = typeof globalThis !== "undefined" ? globalThis : exports;
+      var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+      var B64REV = {};
+      for (bi = 0; bi < B64.length; bi++) B64REV[B64[bi]] = bi;
+      var bi;
+      function base64ToBytes(str) {
+        var s = String(str || "").replace(/[^A-Za-z0-9+/=]/g, "");
+        var out = [];
+        for (var i = 0; i < s.length; i += 4) {
+          var a = B64REV[s[i]] || 0;
+          var b = B64REV[s[i + 1]] || 0;
+          var c = s[i + 2] === "=" || s[i + 2] === void 0 ? -1 : B64REV[s[i + 2]];
+          var d = s[i + 3] === "=" || s[i + 3] === void 0 ? -1 : B64REV[s[i + 3]];
+          out.push((a << 2 | b >> 4) & 255);
+          if (c >= 0) out.push(((b & 15) << 4 | c >> 2) & 255);
+          if (d >= 0) out.push(((c & 3) << 6 | d) & 255);
+        }
+        return out;
+      }
+      function bytesToBase64(bytes) {
+        var out = "";
+        for (var i = 0; i < bytes.length; i += 3) {
+          var a = bytes[i];
+          var b = i + 1 < bytes.length ? bytes[i + 1] : -1;
+          var c = i + 2 < bytes.length ? bytes[i + 2] : -1;
+          out += B64[a >> 2] + B64[(a & 3) << 4 | (b < 0 ? 0 : b >> 4)];
+          out += b < 0 ? "=" : B64[(b & 15) << 2 | (c < 0 ? 0 : c >> 6)];
+          out += c < 0 ? "=" : B64[c & 63];
+        }
+        return out;
+      }
+      function utf8ToBytes(str) {
+        var out = [];
+        var s = String(str || "");
+        for (var i = 0; i < s.length; i++) {
+          var cp = s.codePointAt ? s.codePointAt(i) : s.charCodeAt(i);
+          if (cp > 65535) i++;
+          if (cp < 128) out.push(cp);
+          else if (cp < 2048) out.push(192 | cp >> 6, 128 | cp & 63);
+          else if (cp < 65536) out.push(224 | cp >> 12, 128 | cp >> 6 & 63, 128 | cp & 63);
+          else out.push(240 | cp >> 18, 128 | cp >> 12 & 63, 128 | cp >> 6 & 63, 128 | cp & 63);
+        }
+        return out;
+      }
+      function bytesToUtf8(bytes) {
+        var out = "";
+        var i = 0;
+        while (i < bytes.length) {
+          var a = bytes[i];
+          var cp;
+          var len;
+          if (a < 128) {
+            cp = a;
+            len = 1;
+          } else if ((a & 224) === 192) {
+            cp = a & 31;
+            len = 2;
+          } else if ((a & 240) === 224) {
+            cp = a & 15;
+            len = 3;
+          } else if ((a & 248) === 240) {
+            cp = a & 7;
+            len = 4;
+          } else {
+            cp = 65533;
+            len = 1;
+          }
+          if (len > 1) {
+            var ok = i + len <= bytes.length;
+            for (var j = 1; ok && j < len; j++) {
+              if ((bytes[i + j] & 192) !== 128) ok = false;
+              else cp = cp << 6 | bytes[i + j] & 63;
+            }
+            if (!ok) {
+              cp = 65533;
+              len = 1;
+            }
+          }
+          out += String.fromCodePoint ? String.fromCodePoint(cp) : String.fromCharCode(cp);
+          i += len;
+        }
+        return out;
+      }
+      var CP1250_HIGH = [
+        8364,
+        129,
+        8218,
+        131,
+        8222,
+        8230,
+        8224,
+        8225,
+        136,
+        8240,
+        352,
+        8249,
+        346,
+        356,
+        381,
+        377,
+        144,
+        8216,
+        8217,
+        8220,
+        8221,
+        8226,
+        8211,
+        8212,
+        152,
+        8482,
+        353,
+        8250,
+        347,
+        357,
+        382,
+        378,
+        160,
+        711,
+        728,
+        321,
+        164,
+        260,
+        166,
+        167,
+        168,
+        169,
+        350,
+        171,
+        172,
+        173,
+        174,
+        379,
+        176,
+        177,
+        731,
+        322,
+        180,
+        181,
+        182,
+        183,
+        184,
+        261,
+        351,
+        187,
+        317,
+        733,
+        318,
+        380,
+        340,
+        193,
+        194,
+        258,
+        196,
+        313,
+        262,
+        199,
+        268,
+        201,
+        280,
+        203,
+        282,
+        205,
+        206,
+        270,
+        272,
+        323,
+        327,
+        211,
+        212,
+        336,
+        214,
+        215,
+        344,
+        366,
+        218,
+        368,
+        220,
+        221,
+        354,
+        223,
+        341,
+        225,
+        226,
+        259,
+        228,
+        314,
+        263,
+        231,
+        269,
+        233,
+        281,
+        235,
+        283,
+        237,
+        238,
+        271,
+        273,
+        324,
+        328,
+        243,
+        244,
+        337,
+        246,
+        247,
+        345,
+        367,
+        250,
+        369,
+        252,
+        253,
+        355,
+        729
+      ];
+      function bytesToCp1250(bytes) {
+        var out = "";
+        for (var i = 0; i < bytes.length; i++) {
+          var b = bytes[i];
+          out += String.fromCharCode(b < 128 ? b : CP1250_HIGH[b - 128]);
+        }
+        return out;
+      }
+      function ShimBuffer(bytes) {
+        var arr = bytes || [];
+        for (var i = 0; i < arr.length; i++) this[i] = arr[i] & 255;
+        this.length = arr.length;
+      }
+      ShimBuffer.prototype.toString = function(encoding) {
+        var bytes = [];
+        for (var i = 0; i < this.length; i++) bytes.push(this[i] & 255);
+        var enc = String(encoding || "utf8").toLowerCase();
+        if (enc === "base64") return bytesToBase64(bytes);
+        if (enc === "latin1" || enc === "binary") {
+          return bytes.map(function(b) {
+            return String.fromCharCode(b);
+          }).join("");
+        }
+        return bytesToUtf8(bytes);
+      };
+      ShimBuffer.from = function(input, encoding) {
+        if (typeof input === "string") {
+          var enc = String(encoding || "utf8").toLowerCase();
+          if (enc === "base64") return new ShimBuffer(base64ToBytes(input));
+          if (enc === "latin1" || enc === "binary") {
+            var out = [];
+            for (var i = 0; i < input.length; i++) out.push(input.charCodeAt(i) & 255);
+            return new ShimBuffer(out);
+          }
+          return new ShimBuffer(utf8ToBytes(input));
+        }
+        if (input && typeof input.length === "number") {
+          var bytes = [];
+          for (var j = 0; j < input.length; j++) bytes.push(input[j] & 255);
+          return new ShimBuffer(bytes);
+        }
+        return new ShimBuffer([]);
+      };
+      ShimBuffer.alloc = function(n) {
+        var bytes = [];
+        for (var i = 0; i < n; i++) bytes.push(0);
+        return new ShimBuffer(bytes);
+      };
+      ShimBuffer.isBuffer = function(x) {
+        return x instanceof ShimBuffer;
+      };
+      if (typeof root.Buffer === "undefined") root.Buffer = ShimBuffer;
+      if (typeof root.atob === "undefined") {
+        root.atob = function(s) {
+          return base64ToBytes(s).map(function(b) {
+            return String.fromCharCode(b);
+          }).join("");
+        };
+      }
+      if (typeof root.btoa === "undefined") {
+        root.btoa = function(s) {
+          var bytes = [];
+          for (var i = 0; i < String(s).length; i++) bytes.push(String(s).charCodeAt(i) & 255);
+          return bytesToBase64(bytes);
+        };
+      }
+      if (typeof root.TextDecoder === "undefined") {
+        root.TextDecoder = function(label) {
+          this.encoding = String(label || "utf-8").toLowerCase();
+        };
+        root.TextDecoder.prototype.decode = function(input) {
+          var bytes;
+          if (!input) bytes = [];
+          else if (typeof Uint8Array !== "undefined" && input instanceof ArrayBuffer) bytes = Array.prototype.slice.call(new Uint8Array(input));
+          else if (typeof input.length === "number") bytes = Array.prototype.slice.call(input);
+          else bytes = [];
+          if (this.encoding.indexOf("1250") >= 0 || this.encoding.indexOf("8859") >= 0) return bytesToCp1250(bytes);
+          return bytesToUtf8(bytes);
+        };
+      }
+      if (typeof root.AbortController === "undefined") {
+        root.AbortController = function() {
+          this.signal = { aborted: false, _listeners: [] };
+          this.signal.addEventListener = function(type, fn) {
+            if (type === "abort") this._listeners.push(fn);
+          };
+          this.signal.removeEventListener = function() {
+          };
+        };
+        root.AbortController.prototype.abort = function() {
+          this.signal.aborted = true;
+          var listeners = this.signal._listeners || [];
+          for (var i = 0; i < listeners.length; i++) {
+            try {
+              listeners[i]();
+            } catch (e) {
+            }
+          }
+        };
+      }
+      if (typeof root.AbortSignal === "undefined") root.AbortSignal = {};
+      if (typeof root.AbortSignal.timeout !== "function") {
+        root.AbortSignal.timeout = function(ms) {
+          var ctrl = new root.AbortController();
+          if (typeof setTimeout === "function") setTimeout(function() {
+            ctrl.abort();
+          }, ms);
+          return ctrl.signal;
+        };
+      }
+      function ShimSearchParams(init) {
+        this._pairs = [];
+        if (!init) return;
+        if (typeof init === "string") {
+          var s = init.replace(/^\?/, "");
+          if (!s) return;
+          var parts = s.split("&");
+          for (var i = 0; i < parts.length; i++) {
+            if (!parts[i]) continue;
+            var eq = parts[i].indexOf("=");
+            var k = eq < 0 ? parts[i] : parts[i].slice(0, eq);
+            var v = eq < 0 ? "" : parts[i].slice(eq + 1);
+            this._pairs.push([decodeURIComponent(k.replace(/\+/g, " ")), decodeURIComponent(v.replace(/\+/g, " "))]);
+          }
+        } else if (init instanceof ShimSearchParams) {
+          this._pairs = init._pairs.slice();
+        } else if (typeof init === "object") {
+          for (var key in init) {
+            if (Object.prototype.hasOwnProperty.call(init, key)) this._pairs.push([key, String(init[key])]);
+          }
+        }
+      }
+      ShimSearchParams.prototype.get = function(k) {
+        for (var i = 0; i < this._pairs.length; i++) if (this._pairs[i][0] === k) return this._pairs[i][1];
+        return null;
+      };
+      ShimSearchParams.prototype.has = function(k) {
+        return this.get(k) !== null;
+      };
+      ShimSearchParams.prototype.set = function(k, v) {
+        var found = false;
+        var out = [];
+        for (var i = 0; i < this._pairs.length; i++) {
+          if (this._pairs[i][0] === k) {
+            if (!found) {
+              out.push([k, String(v)]);
+              found = true;
+            }
+          } else out.push(this._pairs[i]);
+        }
+        if (!found) out.push([k, String(v)]);
+        this._pairs = out;
+      };
+      ShimSearchParams.prototype.append = function(k, v) {
+        this._pairs.push([k, String(v)]);
+      };
+      ShimSearchParams.prototype.delete = function(k) {
+        this._pairs = this._pairs.filter(function(p) {
+          return p[0] !== k;
+        });
+      };
+      ShimSearchParams.prototype.toString = function() {
+        return this._pairs.map(function(p) {
+          return encodeURIComponent(p[0]) + "=" + encodeURIComponent(p[1]);
+        }).join("&");
+      };
+      if (typeof root.URLSearchParams === "undefined") root.URLSearchParams = ShimSearchParams;
+      function resolveRelative(rel, base) {
+        if (rel.indexOf("//") === 0) return base.protocol + rel;
+        if (rel.charAt(0) === "/") return base.origin + rel;
+        if (rel.charAt(0) === "?") return base.origin + base.pathname + rel;
+        if (rel.charAt(0) === "#") return base.origin + base.pathname + base.search + rel;
+        var dir = base.pathname.replace(/[^/]*$/, "");
+        var joined = dir + rel;
+        var segments = joined.split("/");
+        var out = [];
+        for (var i = 0; i < segments.length; i++) {
+          var seg = segments[i];
+          if (seg === ".") continue;
+          if (seg === "..") {
+            if (out.length > 1) out.pop();
+            continue;
+          }
+          out.push(seg);
+        }
+        return base.origin + out.join("/");
+      }
+      function ShimURL(input, base) {
+        var raw = String(input || "").trim();
+        var baseParts = null;
+        if (base) baseParts = new ShimURL(base);
+        if (!/^[a-z][a-z0-9+.-]*:/i.test(raw)) {
+          if (!baseParts) throw new Error("Invalid URL: " + raw);
+          raw = resolveRelative(raw, baseParts);
+        }
+        var m = raw.match(/^([a-z][a-z0-9+.-]*:)\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/i);
+        if (!m) throw new Error("Invalid URL: " + raw);
+        this.protocol = m[1].toLowerCase();
+        this.host = m[2];
+        this.hostname = m[2].split("@").pop().split(":")[0].toLowerCase();
+        this.port = (m[2].match(/:(\d+)$/) || [])[1] || "";
+        this.pathname = m[3] || "/";
+        this.search = m[4] || "";
+        this.hash = m[5] || "";
+        this.origin = this.protocol + "//" + this.host;
+        this.href = this.origin + this.pathname + this.search + this.hash;
+        this.searchParams = new ShimSearchParams(this.search);
+      }
+      ShimURL.prototype.toString = function() {
+        return this.href;
+      };
+      if (typeof root.URL === "undefined") root.URL = ShimURL;
+      if (!String.prototype.matchAll) {
+        String.prototype.matchAll = function(regex) {
+          var re = new RegExp(regex.source, regex.flags.indexOf("g") >= 0 ? regex.flags : regex.flags + "g");
+          var str = String(this);
+          var out = [];
+          var m;
+          while ((m = re.exec(str)) !== null) {
+            out.push(m);
+            if (m[0] === "") re.lastIndex++;
+          }
+          return out;
+        };
+      }
+      if (!String.prototype.replaceAll) {
+        String.prototype.replaceAll = function(search, replacement) {
+          return String(this).split(search).join(replacement);
+        };
+      }
+      if (!Array.prototype.flat) {
+        Array.prototype.flat = function(depth) {
+          var d = depth === void 0 ? 1 : depth;
+          var out = [];
+          var walk = function(arr, level) {
+            for (var i = 0; i < arr.length; i++) {
+              if (Array.isArray(arr[i]) && level < d) walk(arr[i], level + 1);
+              else out.push(arr[i]);
+            }
+          };
+          walk(this, 0);
+          return out;
+        };
+      }
+      if (!Array.prototype.at) {
+        Array.prototype.at = function(n) {
+          var i = n < 0 ? this.length + n : n;
+          return this[i];
+        };
+      }
+      if (!Object.fromEntries) {
+        Object.fromEntries = function(entries) {
+          var out = {};
+          entries.forEach(function(e) {
+            out[e[0]] = e[1];
+          });
+          return out;
+        };
+      }
+      if (typeof Promise !== "undefined" && !Promise.allSettled) {
+        Promise.allSettled = function(promises) {
+          return Promise.all(promises.map(function(p) {
+            return Promise.resolve(p).then(
+              function(value) {
+                return { status: "fulfilled", value };
+              },
+              function(reason) {
+                return { status: "rejected", reason };
+              }
+            );
+          }));
+        };
+      }
+      if (typeof root.fetch === "function" && !root.__magyarFetchWrapped) {
+        nativeFetch = root.fetch;
+        root.__magyarFetchWrapped = true;
+        root.fetch = function(url, options) {
+          var requestUrl = String(url);
+          var opts = options || {};
+          var shimSignal = opts.signal && Array.isArray(opts.signal._listeners) ? opts.signal : null;
+          if (shimSignal) {
+            opts = Object.assign({}, opts);
+            delete opts.signal;
+          }
+          var result = Promise.resolve(nativeFetch(url, opts));
+          if (shimSignal) {
+            result = Promise.race([
+              result,
+              new Promise(function(_, reject) {
+                if (shimSignal.aborted) reject(new Error("aborted"));
+                else shimSignal.addEventListener("abort", function() {
+                  reject(new Error("aborted"));
+                });
+              })
+            ]);
+          }
+          return result.then(function(res) {
+            if (!res || typeof res !== "object") return res;
+            try {
+              if (!res.url) res.url = requestUrl;
+            } catch (e) {
+            }
+            try {
+              if (res.headers && typeof res.headers.get !== "function") {
+                var rawHeaders = res.headers;
+                res.headers = {
+                  get: function(name) {
+                    var lower = String(name).toLowerCase();
+                    for (var k in rawHeaders) {
+                      if (String(k).toLowerCase() === lower) return rawHeaders[k];
+                    }
+                    return null;
+                  }
+                };
+              }
+            } catch (e) {
+            }
+            try {
+              if (typeof res.arrayBuffer !== "function" && typeof res.text === "function") {
+                var textFn = res.text.bind(res);
+                var cached = null;
+                res.arrayBuffer = function() {
+                  if (!cached) {
+                    cached = textFn().then(function(t) {
+                      var bytes = utf8ToBytes(t);
+                      if (typeof Uint8Array !== "undefined") return new Uint8Array(bytes).buffer;
+                      return bytes;
+                    });
+                  }
+                  return cached;
+                };
+              }
+            } catch (e) {
+            }
+            return res;
+          });
+        };
+      }
+      var nativeFetch;
+      module.exports = { ShimBuffer, ShimURL, ShimSearchParams };
+    }
+  });
+
+  // plugin/src/meta.js
+  var require_meta = __commonJS({
+    "plugin/src/meta.js"(exports, module) {
+      "use strict";
+      var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+      function settings() {
+        try {
+          if (typeof globalThis !== "undefined" && globalThis.SCRAPER_SETTINGS) {
+            return globalThis.SCRAPER_SETTINGS;
+          }
+        } catch (e) {
+        }
+        return {};
+      }
+      function fetchJson(url, timeoutMs, userAgent) {
+        return __async(this, null, function* () {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), timeoutMs || 6e3);
+          try {
+            const res = yield fetch(url, {
+              headers: { "User-Agent": userAgent || UA, Accept: "application/json,*/*" },
+              signal: ctrl.signal
+            });
+            if (!res || res.status && res.status >= 400) return null;
+            if (typeof res.json === "function") return yield res.json();
+            return JSON.parse(yield res.text());
+          } catch (e) {
+            return null;
+          } finally {
+            clearTimeout(timer);
+          }
+        });
+      }
+      var metaCache = {};
+      function metaFromTmdb(tmdbId, mediaType, season, episode, apiKey) {
+        return __async(this, null, function* () {
+          const kind = mediaType === "tv" ? "tv" : "movie";
+          const item = yield fetchJson(
+            `https://api.themoviedb.org/3/${kind}/${encodeURIComponent(tmdbId)}?api_key=${encodeURIComponent(apiKey)}&language=hu-HU&append_to_response=external_ids`,
+            6e3
+          );
+          if (!item || !item.title && !item.name) return null;
+          const hu = item.title || item.name || null;
+          const en = item.original_title || item.original_name || null;
+          const date = item.release_date || item.first_air_date || "";
+          const year = date ? String(date).slice(0, 4) : null;
+          const runtime = item.runtime || item.episode_run_time && item.episode_run_time[0] || null;
+          const imdbId = item.imdb_id || item.external_ids && item.external_ids.imdb_id || null;
+          return {
+            type: mediaType === "tv" ? "series" : "movie",
+            imdbId,
+            tmdbId: String(tmdbId),
+            season: season || null,
+            episode: episode || null,
+            hungarianTitle: hu || en,
+            englishTitle: en || hu,
+            year,
+            runtime
+          };
+        });
+      }
+      function claimValue(claims, prop) {
+        const list = claims && claims[prop];
+        if (!list || !list.length) return null;
+        const snak = list[0] && list[0].mainsnak;
+        return snak && snak.datavalue ? snak.datavalue.value : null;
+      }
+      function metaFromWikidata(tmdbId, mediaType, season, episode) {
+        return __async(this, null, function* () {
+          const prop = mediaType === "tv" ? "P4983" : "P4947";
+          const search = yield fetchJson(
+            "https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=" + encodeURIComponent(`haswbstatement:${prop}=${tmdbId}`),
+            8e3,
+            "MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)"
+          );
+          const hit = search && search.query && search.query.search && search.query.search[0];
+          if (!hit || !hit.title) return null;
+          const data = yield fetchJson(
+            "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels|aliases|claims&languages=hu|en&ids=" + encodeURIComponent(hit.title),
+            8e3,
+            "MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)"
+          );
+          const entity = data && data.entities && data.entities[hit.title];
+          if (!entity) return null;
+          const labels = entity.labels || {};
+          const aliases = entity.aliases || {};
+          let hu = labels.hu && labels.hu.value;
+          let en = labels.en && labels.en.value;
+          if (!hu && aliases.hu && aliases.hu[0]) hu = aliases.hu[0].value;
+          if (!en && aliases.en && aliases.en[0]) en = aliases.en[0].value;
+          const titleClaims = entity.claims && entity.claims.P1476 || [];
+          for (const claim of titleClaims) {
+            const value = claim && claim.mainsnak && claim.mainsnak.datavalue && claim.mainsnak.datavalue.value;
+            if (!value || !value.text) continue;
+            if (value.language === "hu" && !hu) hu = value.text;
+            if (value.language === "en" && !en) en = value.text;
+          }
+          const dateValue = claimValue(entity.claims, "P577") || claimValue(entity.claims, "P580");
+          let year = dateValue && dateValue.time ? String(dateValue.time).replace(/^\+/, "").slice(0, 4) : null;
+          const imdbId = claimValue(entity.claims, "P345") || null;
+          let runtime = null;
+          if (imdbId && (!en || !year || !runtime)) {
+            const type = mediaType === "tv" ? "series" : "movie";
+            const cm = yield fetchJson(`https://v3-cinemeta.strem.io/meta/${type}/${imdbId}.json`, 6e3);
+            const m = cm && cm.meta;
+            if (m) {
+              en = en || m.name || null;
+              year = year || (m.releaseInfo ? String(m.releaseInfo).slice(0, 4) : null);
+              runtime = m.runtime ? parseInt(m.runtime, 10) : null;
+            }
+          }
+          if (!hu && !en) return null;
+          return {
+            type: mediaType === "tv" ? "series" : "movie",
+            imdbId,
+            tmdbId: String(tmdbId),
+            season: season || null,
+            episode: episode || null,
+            hungarianTitle: hu || en,
+            englishTitle: en || hu,
+            year,
+            runtime
+          };
+        });
+      }
+      function resolveMeta(tmdbId, mediaType, season, episode) {
+        return __async(this, null, function* () {
+          const key = `${mediaType}:${tmdbId}:${season || ""}:${episode || ""}`;
+          if (metaCache[key]) return metaCache[key];
+          const apiKey = String(settings().tmdbApiKey || "").trim();
+          let meta = null;
+          if (apiKey) meta = yield metaFromTmdb(tmdbId, mediaType, season, episode, apiKey);
+          if (!meta || !meta.hungarianTitle) {
+            meta = (yield metaFromWikidata(tmdbId, mediaType, season, episode)) || meta;
+          }
+          if (meta && meta.hungarianTitle) metaCache[key] = meta;
+          return meta;
+        });
+      }
+      module.exports = { resolveMeta, settings };
+    }
+  });
+
+  // plugin/src/decorate.js
+  var require_decorate = __commonJS({
+    "plugin/src/decorate.js"(exports, module) {
+      "use strict";
+      function normalizeTitle(s) {
+        return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&[#a-z0-9]+;/g, " ").replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+      }
+      function filterStreams(meta, streams) {
+        const hu = normalizeTitle(meta.hungarianTitle);
+        const en = normalizeTitle(meta.englishTitle);
+        const metaYear = meta.year ? parseInt(meta.year, 10) : null;
+        const isSeries = Boolean(meta.season && meta.episode);
+        return streams.filter((s) => {
+          const firstLine = String(s.title || "").split("\n")[0];
+          if (!isSeries && metaYear) {
+            const years = [];
+            const re = /\b(19\d{2}|20\d{2})\b/g;
+            let m;
+            while ((m = re.exec(firstLine)) !== null) years.push(parseInt(m[1], 10));
+            if (years.length && !years.some((y) => Math.abs(y - metaYear) <= 1)) return false;
+          }
+          const warned = /Év\?/.test(s.name || "") || /Évszám nincs/.test(s.title || "");
+          if (warned) {
+            const t = normalizeTitle(firstLine);
+            if (t !== hu && t !== en) return false;
+          }
+          return true;
+        });
+      }
+      var HUNGARIAN_BROADCAST = [
+        "Filmezek",
+        "JobbMintATV",
+        "HDMozi",
+        "Filmvil\xE1g2",
+        "M\xE9diaKlikk",
+        "OnlineFilmek",
+        "MeseFilm",
+        "Videakid",
+        "CineNuovo",
+        "FilmekSorozatok",
+        "Sorozatok.net",
+        "Mozikatal\xF3gus",
+        "Filmi.hu",
+        "OnlineFilmekIngyen",
+        "Sorozat.cc"
+      ];
+      function decorateStreams(meta, streams, sourceDomains) {
+        const isSeries = Boolean(meta.season && meta.episode);
+        return streams.map((s) => {
+          const lines = String(s.title || s.name || "").split("\n").map((x) => x.trim()).filter(Boolean);
+          const firstLine = lines[0] || meta.hungarianTitle || "";
+          const hostLine = lines.slice(1).find((l) => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(l)) || null;
+          const source = s._source || String(s.name || "").replace(/\s+\d{3,4}p$/i, "") || "Forr\xE1s";
+          const qualityMatch = `${s.name || ""} ${s.title || ""}`.match(/\b(2160|1440|1080|720|576|480|360|240)p\b/i) || String(s.url || "").match(/[._/-](2160|1440|1080|720|576|480|360|240)p?[._/-]/i);
+          const quality = qualityMatch ? `${qualityMatch[1]}p` : /\bHLS\b/i.test(s.title || "") || /\.m3u8(\?|$)/.test(s.url || "") ? "HLS" : null;
+          const durationMin = s.durationSec ? Math.round(s.durationSec / 60) : null;
+          const expectedMin = meta.runtime || null;
+          const tooShort = durationMin && expectedMin && durationMin < expectedMin * 0.55;
+          const tooLong = durationMin && expectedMin && durationMin > expectedMin * 1.6;
+          const warned = /Év\?/.test(s.name || "") || /Évszám nincs/.test(s.title || "");
+          const audioText = normalizeTitle(`${s.name || ""} ${s.title || ""} ${s.url || ""}`);
+          const hasDub = /\bszinkron/.test(audioText);
+          const hasSub = /\bfelirat/.test(audioText);
+          const audio = hasDub && hasSub ? "Magyar szinkron + felirat" : hasSub ? "Magyar felirat" : hasDub || HUNGARIAN_BROADCAST.includes(source) ? "Magyar szinkron" : "Szinkron/felirat nem ismert";
+          const info = [];
+          info.push(hostLine || sourceDomains && sourceDomains[source] || source);
+          if (quality) info.push(quality);
+          info.push(audio);
+          if (durationMin) info.push(`${durationMin} perc`);
+          if (meta.year && !firstLine.includes(`(${meta.year})`)) info.push(String(meta.year));
+          if (s.uploader) info.push(`Felt\xF6lt\u0151: ${s.uploader}`);
+          if (s.views) info.push(`${Number(s.views).toLocaleString("hu-HU")} megtekint\xE9s`);
+          if (isSeries) {
+            info.push(`S${String(meta.season).padStart(2, "0")}E${String(meta.episode).padStart(2, "0")} epiz\xF3d`);
+          } else if (!tooShort) {
+            info.push("Teljes film");
+          }
+          const titleLines = [firstLine, `\u{1F4FA} ${info.join(" \u2022 ")}`];
+          if (warned || tooShort || tooLong) {
+            titleLines.push("\u26A0 Bizonytalan tal\xE1lat \u2013 lehet, hogy nem a keresett vide\xF3");
+          }
+          const baseName = String(s.name || source).replace(/^\[HU\]\s*/i, "");
+          const url = String(s.url || "");
+          const type = /\.m3u8(\?|$)/i.test(url) ? "hls" : /\.mpd(\?|$)/i.test(url) ? "dash" : "mp4";
+          const out = {
+            name: `[HU] ${baseName}`,
+            title: titleLines.join("\n"),
+            url,
+            quality: quality || "Auto",
+            type
+          };
+          if (s.headers && typeof s.headers === "object") out.headers = s.headers;
+          else if (s.behaviorHints && s.behaviorHints.proxyHeaders) out.headers = s.behaviorHints.proxyHeaders;
+          return out;
+        });
+      }
+      module.exports = { filterStreams, decorateStreams, normalizeTitle };
+    }
+  });
+
+  // plugin/src/provider.js
+  var require_provider = __commonJS({
+    "plugin/src/provider.js"(exports, module) {
+      "use strict";
+      require_shims();
+      var { resolveMeta, settings } = require_meta();
+      var { filterStreams, decorateStreams } = require_decorate();
+      function withTimeout(promise, ms) {
+        return Promise.race([
+          promise,
+          new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), ms))
+        ]);
+      }
+      function runSource(source, meta) {
+        return __async(this, null, function* () {
+          try {
+            const streams = yield withTimeout(
+              Promise.resolve().then(() => source.fn(meta)),
+              source.timeout || 1e4
+            );
+            const list = Array.isArray(streams) ? streams : [];
+            return list.filter((x) => x && x.url).map((x) => __spreadProps(__spreadValues({}, x), { _source: source.name }));
+          } catch (e) {
+            return [];
+          }
+        });
+      }
+      function makeProvider2(selected) {
+        const sourceDomains = {};
+        for (const s of selected) sourceDomains[s.name] = s.domain;
+        function getStreams(tmdbId, mediaType, season, episode) {
+          return __async(this, null, function* () {
+            try {
+              const meta = yield resolveMeta(tmdbId, mediaType, season, episode);
+              if (!meta || !meta.hungarianTitle) return [];
+              const cfg = settings();
+              const active = selected.filter((s) => cfg[`src_${s.id}`] !== false);
+              const jobs = active.map((s) => runSource(s, meta));
+              const all = (yield Promise.all(jobs)).flat();
+              const seen = /* @__PURE__ */ new Set();
+              const deduped = all.filter((x) => {
+                if (seen.has(x.url)) return false;
+                seen.add(x.url);
+                return true;
+              });
+              return decorateStreams(meta, filterStreams(meta, deduped), sourceDomains);
+            } catch (e) {
+              return [];
+            }
+          });
+        }
+        function onSettings() {
+          const fields = [
+            {
+              type: "text",
+              key: "tmdbApiKey",
+              label: "TMDB API kulcs (opcion\xE1lis, magyar c\xEDmekhez)",
+              isPassword: true
+            }
+          ];
+          if (selected.length > 1) {
+            for (const s of selected) {
+              fields.push({
+                type: "toggle",
+                key: `src_${s.id}`,
+                label: `${s.name} forr\xE1s`,
+                defaultValue: true
+              });
+            }
+          }
+          return fields;
+        }
+        return { getStreams, onSettings };
+      }
+      function publish2(provider) {
+        if (typeof globalThis !== "undefined") {
+          globalThis.getStreams = provider.getStreams;
+          globalThis.onSettings = provider.onSettings;
+        }
+        if (typeof module !== "undefined" && module.exports) {
+          module.exports = provider;
+        }
+        return provider;
+      }
+      module.exports = { makeProvider: makeProvider2, publish: publish2 };
+    }
+  });
+
+  // src/scrapers/filmvilag.js
+  var require_filmvilag = __commonJS({
+    "src/scrapers/filmvilag.js"(exports, module) {
+      "use strict";
+      var UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+      var TIMEOUT = 9e3;
+      function httpGet(_0) {
+        return __async(this, arguments, function* (url, opts = {}) {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), opts.timeout || TIMEOUT);
+          try {
+            const res = yield fetch(url, {
+              method: opts.method || "GET",
+              body: opts.body,
+              redirect: "follow",
+              signal: ctrl.signal,
+              headers: Object.assign({ "user-agent": UA, "accept-language": "hu,en;q=0.8" }, opts.headers || {})
+            });
+            const text = yield res.text();
+            return { status: res.status, url: res.url, text, headers: res.headers };
+          } catch (_) {
+            return null;
+          } finally {
+            clearTimeout(timer);
+          }
+        });
+      }
+      function decodeEntities(s) {
+        return String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
+      }
+      function stripTags(s) {
+        return decodeEntities(String(s || "").replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+      }
+      function norm(s) {
+        return decodeEntities(String(s || "")).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " es ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+      }
+      var NOISE = /* @__PURE__ */ new Set(["fhd", "hd", "uhd", "4k", "2k", "1080p", "720p", "480p", "bluray", "webrip", "web", "dl", "x264", "x265", "h264", "mkv", "mp4", "online", "teljes", "film", "filmek", "magyarul", "szinkronos", "feliratos", "evad", "epizod", "resz", "sorozat", "mese", "mesek", "repack", "hun", "eng", "voice", "aac", "ac3"]);
+      function cleanTitle(s) {
+        const toks = norm(s).split(" ").filter((t) => t && !NOISE.has(t) && !/^(19|20)\d\d$/.test(t));
+        return toks.join(" ");
+      }
+      function titleMatches(candidate, meta) {
+        const cand = cleanTitle(candidate);
+        if (!cand) return false;
+        for (const raw of [meta.hungarianTitle, meta.englishTitle]) {
+          if (!raw) continue;
+          const want = cleanTitle(raw);
+          if (!want) continue;
+          if (cand === want) return true;
+          const ct = cand.split(" "), wt = want.split(" ");
+          if (ct.length >= 2 && ct.every((t) => wt.includes(t)) && wt.length - ct.length <= 1) return true;
+          if (wt.length >= 2 && wt.every((t) => ct.includes(t)) && ct.length - wt.length <= 0) return true;
+        }
+        return false;
+      }
+      function yearsIn(s) {
+        const out = [];
+        for (const m of String(s || "").matchAll(/\b(19\d\d|20[0-3]\d)\b/g)) out.push(m[1]);
+        return out;
+      }
+      function yearOk(texts, meta) {
+        if (!meta.year) return true;
+        const ys = texts.flatMap(yearsIn);
+        if (!ys.length) return true;
+        return ys.includes(String(meta.year));
+      }
+      function displayTitle(meta, foundTitle) {
+        const base = foundTitle && stripTags(foundTitle) || meta.hungarianTitle || meta.englishTitle || "";
+        const clean = base.replace(/\s*\(?(?:FHD|HD|UHD|4K)\)?\s*$/gi, "").replace(/\s*\((?:FHD|HD|UHD|4K)\)\s*/gi, " ").trim();
+        if (meta.type === "series" && meta.season != null && meta.episode != null)
+          return `${clean}${meta.year ? ` (${meta.year})` : ""} S${String(meta.season).padStart(2, "0")}E${String(meta.episode).padStart(2, "0")}`;
+        return meta.year && !clean.includes(String(meta.year)) ? `${clean} (${meta.year})` : clean;
+      }
+      function iframeSrcs(html, base) {
+        const out = [];
+        for (const m of String(html || "").matchAll(/<(?:iframe|embed)[^>]+src=["']([^"']+)["']/gi)) {
+          try {
+            out.push(new URL(decodeEntities(m[1]), base).href);
+          } catch (_) {
+          }
+        }
+        return [...new Set(out)];
+      }
+      function directMedia(html) {
+        const out = [];
+        const text = decodeEntities(String(html || "").replace(/\\\//g, "/"));
+        for (const m of text.matchAll(/https?:\/\/[^\s"'<>]+\.(?:mp4|m3u8)(?:\?[^\s"'<>]*)?/gi)) out.push(m[0]);
+        return [...new Set(out)];
+      }
+      function resolveVidea(code, referer) {
+        return __async(this, null, function* () {
+          let fallbackTitle = "";
+          for (const host of ["videakid.hu", "videa.hu"]) {
+            try {
+              const page = yield httpGet(`https://${host}/player?v=${encodeURIComponent(code)}`, { headers: { referer: referer || "https://videa.hu/" } });
+              if (!page || page.status !== 200) continue;
+              const title = stripTags((page.text.match(/<title>([^<]*)<\/title>/i) || [])[1] || "");
+              const xt = (page.text.match(/var _xt = "([^"]+)"/) || [])[1];
+              if (!xt || xt.length < 64) {
+                if (title) fallbackTitle = title;
+                continue;
+              }
+              const KEY = "xHb0ZvME5q8CBcoQi6AngerDu3FGO9fkUlwPmLVY_RTzj2hJIS4NasXWKy1td7p";
+              const d = xt.slice(0, 32), u = xt.slice(32, 64);
+              let m = "";
+              for (let i = 0; i < d.length; i++) m += u.charAt(i - (KEY.indexOf(d.charAt(i)) - 31));
+              const rnd = Math.random().toString(36).slice(2, 10).padEnd(8, "x");
+              const xmlRes = yield httpGet(
+                `https://${host}/player/xml?v=${encodeURIComponent(code)}&_s=${rnd}&_t=${encodeURIComponent(m.slice(0, 16))}&start=0`,
+                { headers: { referer: `https://${host}/player?v=${code}` } }
+              );
+              if (!xmlRes || xmlRes.status !== 200) {
+                if (title) fallbackTitle = title;
+                continue;
+              }
+              let xml = xmlRes.text;
+              if (!xml.trim().startsWith("<")) {
+                const xs = xmlRes.headers.get("x-videa-xs") || "";
+                xml = rc4(Buffer.from(xml.trim(), "base64"), Buffer.from(m.slice(16, 32) + rnd + xs, "utf8")).toString("utf8");
+              }
+              if (/<error[\s>]/.test(xml)) {
+                if (title) fallbackTitle = title;
+                continue;
+              }
+              const hashes = {};
+              for (const hm of xml.matchAll(/<hash_value_([^>]+)>([^<]+)<\/hash_value_/g)) hashes[hm[1]] = hm[2];
+              const urls = [];
+              for (const sm of xml.matchAll(/<video_source[^>]*name="([^"]*)"[^>]*(?:exp="(\d+)")?[^>]*>([^<]+)<\/video_source>/g)) {
+                let src = decodeEntities(sm[3]).trim();
+                if (src.startsWith("//")) src = "https:" + src;
+                const exp = sm[2] || (xml.match(/<video_sources[^>]*exp="(\d+)"/) || [])[1];
+                if (hashes[sm[1]] && exp) src += `?md5=${hashes[sm[1]]}&expires=${exp}`;
+                urls.push({ src, h: parseInt((sm[1].match(/(\d{3,4})/) || [])[1], 10) || 0 });
+              }
+              urls.sort((a, b) => b.h - a.h);
+              const sortedUrls = urls.map((x) => x.src);
+              const xmlTitle = stripTags((xml.match(/<title>([^<]*)<\/title>/) || [])[1] || "") || title;
+              if (sortedUrls.length) return { title: xmlTitle, urls: sortedUrls };
+              if (title) fallbackTitle = title;
+            } catch (_) {
+            }
+          }
+          return { title: fallbackTitle, urls: [] };
+        });
+      }
+      function rc4(buf, key) {
+        const S = Array.from({ length: 256 }, (_, i) => i);
+        let j = 0;
+        for (let i = 0; i < 256; i++) {
+          j = j + S[i] + key[i % key.length] & 255;
+          [S[i], S[j]] = [S[j], S[i]];
+        }
+        let a = 0, b = 0;
+        const out = Buffer.alloc(buf.length);
+        for (let n = 0; n < buf.length; n++) {
+          a = a + 1 & 255;
+          b = b + S[a] & 255;
+          [S[a], S[b]] = [S[b], S[a]];
+          out[n] = buf[n] ^ S[S[a] + S[b] & 255];
+        }
+        return out;
+      }
+      function resolveOkRu(id, referer) {
+        return __async(this, null, function* () {
+          const page = yield httpGet(`https://ok.ru/videoembed/${id}`, { headers: { referer: referer || "https://ok.ru/" } });
+          if (!page || page.status !== 200) return { title: "", urls: [] };
+          const attr = (page.text.match(/data-options="([^"]+)"/) || [])[1];
+          if (!attr) return { title: "", urls: [] };
+          try {
+            const data = JSON.parse(decodeEntities(attr));
+            const meta = data.flashvars && data.flashvars.metadata;
+            const title = meta && meta.movie && meta.movie.title || "";
+            const videos = meta && meta.videos || [];
+            const rank = { full: 5, hd: 4, sd: 3, low: 2, lowest: 1, mobile: 0 };
+            videos.sort((x, y) => (rank[y.name] || 0) - (rank[x.name] || 0));
+            const urls = videos.map((v) => v.url).filter(Boolean);
+            if (meta && meta.hlsManifestUrl) urls.unshift(meta.hlsManifestUrl);
+            return { title, urls: [...new Set(urls)].slice(0, 2) };
+          } catch (_) {
+            return { title: "", urls: [] };
+          }
+        });
+      }
+      function resolveIndavideo(id) {
+        return __async(this, null, function* () {
+          const res = yield httpGet(`https://amfphp.indavideo.hu/SYm0json.php/player.playerHandler.getVideoData/${id}`);
+          if (!res || res.status !== 200) return { title: "", urls: [] };
+          try {
+            const video = (JSON.parse(res.text) || {}).data || {};
+            let files = [].concat(video.video_files || [], video.video_file ? [video.video_file] : []);
+            files = [...new Set(files.filter(Boolean))];
+            const urls = files.map((f) => {
+              const h = (f.match(/\.(\d{3,4})\.mp4/) || [])[1];
+              const token = video.filesh && h ? video.filesh[h] : null;
+              return token ? `${f}${f.includes("?") ? "&" : "?"}token=${token}` : f;
+            });
+            return { title: video.title || "", urls };
+          } catch (_) {
+            return { title: "", urls: [] };
+          }
+        });
+      }
+      function resolveVoe(url, referer) {
+        return __async(this, null, function* () {
+          let page = yield httpGet(url, { headers: { referer: referer || "https://voe.sx/" }, timeout: 12e3 });
+          if (!page) return { title: "", urls: [] };
+          const mirror = (page.text.match(/window\.location\.href\s*=\s*'([^']+\/e\/[^']+)'/) || [])[1];
+          if (mirror && !page.text.includes("application/json")) {
+            page = null;
+            for (let attempt = 0; attempt < 2 && !page; attempt++) {
+              page = yield httpGet(mirror, { headers: { referer: url }, timeout: 12e3 });
+              if (page && !page.text.includes("application/json")) page = null;
+            }
+            if (!page) return { title: "", urls: [] };
+          }
+          const blobMatch = page.text.match(new RegExp('<script type="application\\/json">\\s*(\\[.*?\\])\\s*<\\/script>', "s"));
+          if (!blobMatch) return { title: "", urls: directMedia(page.text) };
+          try {
+            let s = JSON.parse(blobMatch[1])[0];
+            s = s.replace(/[a-zA-Z]/g, (c) => {
+              const b = c <= "Z" ? 65 : 97;
+              return String.fromCharCode((c.charCodeAt(0) - b + 13) % 26 + b);
+            });
+            for (const sep of ["@$", "^^", "~@", "%?", "*~", "!!", "#&"]) s = s.split(sep).join("_");
+            s = s.replace(/_/g, "");
+            const once = Buffer.from(s, "base64").toString("latin1");
+            const shifted = [...once].map((c) => String.fromCharCode(c.charCodeAt(0) - 3)).join("");
+            const cfg = JSON.parse(Buffer.from([...shifted].reverse().join(""), "base64").toString("utf8"));
+            const urls = [];
+            if (cfg.source) urls.push(cfg.source);
+            for (const f of cfg.fallback || []) if (f.file) urls.push(f.file);
+            return { title: cfg.title || "", urls };
+          } catch (_) {
+            return { title: "", urls: [] };
+          }
+        });
+      }
+      function resolveEmbed(url, referer) {
+        return __async(this, null, function* () {
+          try {
+            const u = new URL(url);
+            const host = u.hostname.replace(/^www\./, "");
+            if (host === "videa.hu" || host === "videakid.hu") {
+              const code = u.searchParams.get("v") || (u.pathname.match(/\/player\/v\/([^/?]+)/) || [])[1];
+              if (code) return resolveVidea(code, referer);
+            }
+            if (host === "ok.ru" || host === "odnoklassniki.ru") {
+              const id = (u.pathname.match(/\/(?:videoembed|video)\/(\d+)/) || [])[1];
+              if (id) return resolveOkRu(id, referer);
+            }
+            if (host.endsWith("indavideo.hu")) {
+              const id = (u.pathname.match(/\/player\/video\/([\da-f]+)/i) || [])[1] || u.searchParams.get("vID") || u.searchParams.get("vid");
+              if (id) return resolveIndavideo(id);
+            }
+            if (host === "voe.sx" || /\/e\/[a-z0-9]{8,}$/i.test(u.pathname)) {
+              return resolveVoe(url, referer);
+            }
+            const page = yield httpGet(url, { headers: { referer: referer || url } });
+            if (!page) return { title: "", urls: [] };
+            const title = stripTags((page.text.match(/<title>([^<]*)<\/title>/i) || [])[1] || "");
+            const nested = iframeSrcs(page.text, url).filter((x) => x !== url);
+            for (const n of nested.slice(0, 3)) {
+              const r = yield resolveEmbed(n, url);
+              if (r.urls.length) return r;
+            }
+            return { title, urls: directMedia(page.text) };
+          } catch (_) {
+            return { title: "", urls: [] };
+          }
+        });
+      }
+      function parseLengthSec(s) {
+        const parts = String(s || "").split(":").map(Number);
+        if (!parts.length || parts.some(Number.isNaN)) return 0;
+        return parts.reduce((a, p) => a * 60 + p, 0);
+      }
+      var FALLBACK_EXTRA_OK = /* @__PURE__ */ new Set(["magyar", "szinkron", "felirat", "dvdrip", "bdrip", "hdtv", "tvrip", "cam", "ts", "1"]);
+      function fallbackScore(item, meta) {
+        const titleNorm = norm(item.title);
+        if (/\b(elozetes|trailer|teaser|reszlet|podcast|soundtrack|album|official|music)\b/.test(titleNorm)) return -1;
+        const cand = cleanTitle(item.title).split(" ").filter(Boolean);
+        if (!cand.length) return -1;
+        const wants = [meta.hungarianTitle, meta.englishTitle].filter(Boolean).map((t) => cleanTitle(t).split(" ").filter(Boolean)).filter((w) => w.length);
+        const allWant = new Set(wants.flat());
+        let score = -1;
+        for (const want of wants) {
+          if (!want.every((t) => cand.includes(t))) continue;
+          const extras = cand.filter((t) => !want.includes(t));
+          if (extras.some((t) => !allWant.has(t) && !FALLBACK_EXTRA_OK.has(t))) continue;
+          score = Math.max(score, cand.length === want.length ? 3 : 2);
+        }
+        if (score < 0) return -1;
+        const ys = yearsIn(item.title);
+        if (meta.year && ys.length) {
+          if (!ys.some((y) => Math.abs(+y - +meta.year) <= 1)) return -1;
+          if (ys.includes(String(meta.year))) score += 1;
+        }
+        const secs = parseLengthSec(item.length);
+        if (meta.runtime) {
+          if (secs < meta.runtime * 60 * 0.55 || secs > meta.runtime * 60 * 1.6) return -1;
+        } else if (secs < 35 * 60 || secs > 320 * 60) return -1;
+        return score;
+      }
+      function videaSearchFallback(meta, referer) {
+        return __async(this, null, function* () {
+          if (!meta || meta.type === "series") return [];
+          const queries = [...new Set([meta.hungarianTitle, meta.englishTitle].filter(Boolean).map((t) => meta.year ? `${t} ${meta.year}` : t))];
+          const pages = yield Promise.all(queries.flatMap((q) => ["videa.hu", "videakid.hu"].map((host) => __async(null, null, function* () {
+            const page = yield httpGet(`https://${host}/kereses/${encodeURIComponent(q)}`, { timeout: 6e3 });
+            return page && page.status === 200 ? page.text : "";
+          }))));
+          const byId = /* @__PURE__ */ new Map();
+          for (const html of pages) {
+            const re = /data-item-id="([A-Za-z0-9_-]+)"([\s\S]{0,4000}?)<h2 class="title"><a href="[^"]+"(?:\s+title="([^"]*)")?[^>]*>([^<]*)<\/a>/g;
+            let m;
+            while ((m = re.exec(html)) !== null) {
+              if (byId.has(m[1])) continue;
+              const length = (m[2].match(/<div class="length">([\d:]+)<\/div>/) || [])[1] || "";
+              byId.set(m[1], { id: m[1], title: decodeEntities(m[3] || m[4] || ""), length });
+            }
+          }
+          const ranked = [...byId.values()].map((item) => ({ item, score: fallbackScore(item, meta) })).filter((x) => x.score >= 0).sort((a, b) => b.score - a.score).slice(0, 4);
+          const resolved = yield Promise.all(ranked.map((x) => __async(null, null, function* () {
+            return {
+              score: x.score,
+              urls: (yield resolveVidea(x.item.id, referer)).urls
+            };
+          })));
+          for (const r of resolved) if (r.urls.length) return r.urls.slice(0, 2);
+          return [];
+        });
+      }
+      var BASE = "https://onlinefilmvilag2.eu";
+      var SOURCE_NAME = "Filmvil\xE1g2";
+      function slugTitle(slug) {
+        return slug.replace(/\.html$/, "").replace(/-/g, " ");
+      }
+      var sitemapCache = { at: 0, locs: null, promise: null };
+      function sitemapLocs() {
+        return __async(this, null, function* () {
+          if (sitemapCache.locs && Date.now() - sitemapCache.at < 6 * 36e5) return sitemapCache.locs;
+          if (!sitemapCache.promise) {
+            sitemapCache.promise = (() => __async(null, null, function* () {
+              const sm = yield httpGet(`${BASE}/sitemap.xml`, { timeout: 12e3 });
+              if (!sm || sm.status !== 200) {
+                sitemapCache.promise = null;
+                return null;
+              }
+              const locs = [...sm.text.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decodeEntities(m[1]));
+              sitemapCache = { at: Date.now(), locs, promise: null };
+              return locs;
+            }))().catch(() => {
+              sitemapCache.promise = null;
+              return null;
+            });
+          }
+          return sitemapCache.promise;
+        });
+      }
+      function scrapeFilmvilag(meta) {
+        return __async(this, null, function* () {
+          try {
+            if (!meta || !meta.hungarianTitle && !meta.englishTitle) return [];
+            const locs = yield sitemapLocs();
+            if (!locs) return [];
+            const candidates = [];
+            for (const loc of locs) {
+              if (!loc.endsWith(".html")) continue;
+              const slug = loc.split("/").pop();
+              const slugNorm = norm(slugTitle(slug));
+              if (meta.type === "series") {
+                const seasonMatch = slugNorm.match(/\b(\d{1,2}) evad\b/);
+                if (!seasonMatch || +seasonMatch[1] !== +meta.season) continue;
+                const titlePart = slugNorm.replace(/\b\d{1,2} evad\b.*$/, "").trim();
+                if (titleMatches(titlePart, meta)) candidates.push(loc);
+              } else {
+                if (/\bevad\b/.test(slugNorm)) continue;
+                if (titleMatches(slugTitle(slug), meta)) candidates.push(loc);
+              }
+            }
+            const results = [];
+            for (const loc of candidates.slice(0, 4)) {
+              const page = yield httpGet(loc);
+              if (!page || page.status !== 200) continue;
+              let pageTitle = stripTags((page.text.match(/<title>([^<]*)<\/title>/i) || [])[1] || "");
+              if (/^Filmvilág2\s*-/.test(pageTitle)) pageTitle = pageTitle.split(/\s+-\s+/).slice(2).join(" - ").trim();
+              const editor = (page.text.match(/<div class="editor-area">([\s\S]*?)<\/div>\s*<!--/) || [])[1] || page.text;
+              const bodyText = stripTags(editor);
+              const categoryYear = (loc.match(/filmek--(\d{4})/) || [])[1];
+              let embeds = iframeSrcs(editor, loc);
+              if (!embeds.length) embeds = iframeSrcs(page.text, loc);
+              if (meta.type === "series") {
+                const ep = embeds[+meta.episode - 1];
+                embeds = ep ? [ep] : [];
+              }
+              for (const embed of embeds.slice(0, 4)) {
+                const resolved = yield resolveEmbed(embed, loc);
+                if (!resolved.urls.length) continue;
+                if (meta.type !== "series" && !yearOk([categoryYear || "", bodyText, resolved.title], meta)) continue;
+                for (const url of resolved.urls.slice(0, 2)) {
+                  results.push({ url, name: SOURCE_NAME, title: displayTitle(meta, pageTitle) });
+                }
+              }
+            }
+            if (!results.length && candidates.length && meta.type !== "series") {
+              for (const url of yield videaSearchFallback(meta, candidates[0])) {
+                results.push({ url, name: SOURCE_NAME, title: displayTitle(meta, meta.hungarianTitle || meta.englishTitle) });
+              }
+            }
+            return dedupe(results);
+          } catch (_) {
+            return [];
+          }
+        });
+      }
+      function dedupe(list) {
+        const seen = /* @__PURE__ */ new Set();
+        return list.filter((x) => x.url && !seen.has(x.url) && seen.add(x.url));
+      }
+      module.exports = { scrapeFilmvilag };
+    }
+  });
+
+  // plugin/.entries/filmvilag2.js
+  var { makeProvider, publish } = require_provider();
+  publish(makeProvider([{ id: "filmvilag2", name: "Filmvil\xE1g2", domain: "onlinefilmvilag2.eu", timeout: 9e3, fn: require_filmvilag().scrapeFilmvilag }]));
+})();
