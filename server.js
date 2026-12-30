@@ -418,7 +418,7 @@ function currentConfig(){
 }
 function manifestUrl(){
   const cfg=currentConfig();
-  const encoded=btoa(JSON.stringify(cfg)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const encoded=btoa(JSON.stringify(cfg)).split('+').join('-').split('/').join('_').replace(/=+$/,'');
   const empty=cfg.off.length===0&&cfg.maxPerSource===0&&cfg.sort==='source';
   return location.origin+(empty?'':'/'+encoded)+'/manifest.json';
 }
@@ -432,7 +432,7 @@ document.getElementById('copy').onclick=async()=>{
   document.getElementById('copied').textContent='Cím másolva: '+field.value;
 };
 document.getElementById('install').onclick=()=>{
-  location.href='stremio://'+manifestUrl().replace(/^https?:\/\//,'');
+  location.href='stremio://'+manifestUrl().split('://')[1];
 };
 </script>
 </main></body></html>`;
