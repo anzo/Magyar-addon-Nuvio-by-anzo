@@ -41,7 +41,7 @@ const SOURCES = [
   ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 15000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
 ];
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 
 function allEntrySource() {
   return [

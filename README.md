@@ -172,6 +172,15 @@ szerkezete alapján készült.
 
 ## Változások
 
+### Bővítmény 1.0.2
+
+- A találatok részletei (forrás, minőség, szinkron/felirat, hossz,
+  teljes film/epizód, figyelmeztetés bizonytalannál) most a
+  találatkártyán megjelenő mezőkben is szerepelnek. Korábban csak a
+  `title` mezőben voltak, amit a mobil felület nem mutat, ezért csak a
+  forrásnév és pl. „HLS” látszott. Frissítéshez a Bővítményeknél
+  frissítsd a repositoryt.
+
 ### Bővítmény 1.0.1
 
 - Javítás: a forrásonkénti providerek a manifestben `enabled: false`

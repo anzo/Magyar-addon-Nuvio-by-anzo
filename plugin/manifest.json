@@ -1,12 +1,12 @@
 {
   "name": "Magyar Addon bővítmény",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "scrapers": [
     {
       "id": "magyar-addon-osszes",
       "name": "Magyar Addon (összes forrás)",
       "description": "17 magyar forrás egyben: magyar szinkronos filmek és sorozatok, szerver nélkül, a készüléken keresve.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",

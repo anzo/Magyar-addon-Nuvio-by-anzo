@@ -95,11 +95,22 @@ function decorateStreams(meta, streams, sourceDomains) {
     const type = /\.m3u8(\?|$)/i.test(url) ? 'hls'
       : /\.mpd(\?|$)/i.test(url) ? 'dash'
       : 'mp4';
+    // A Nuvio mobil felülete a találatkártyán a name és a quality mezőt
+    // mutatja, a title-t nem. Ezért a részleteknek ezekben is szerepelniük
+    // kell, különben csak a forrásnév és pl. „HLS” látszik. A title és a
+    // description a teljes leírást viszi azoknak a felületeknek, amelyek
+    // megjelenítik.
+    const nameParts = [`[HU] ${baseName}`];
+    if (quality && !new RegExp(`\\b${quality}\\b`, 'i').test(baseName)) nameParts.push(quality);
+    nameParts.push(audio);
+    const subtitle = info.join(' • ')
+      + ((warned || tooShort || tooLong) ? ' • ⚠ Bizonytalan találat' : '');
     const out = {
-      name: `[HU] ${baseName}`,
+      name: nameParts.join(' • '),
       title: titleLines.join('\n'),
+      description: titleLines.join('\n'),
       url,
-      quality: quality || 'Auto',
+      quality: subtitle,
       type,
     };
     if (s.headers && typeof s.headers === 'object') out.headers = s.headers;

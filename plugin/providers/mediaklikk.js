@@ -835,11 +835,16 @@
           const baseName = String(s.name || source).replace(/^\[HU\]\s*/i, "");
           const url = String(s.url || "");
           const type = /\.m3u8(\?|$)/i.test(url) ? "hls" : /\.mpd(\?|$)/i.test(url) ? "dash" : "mp4";
+          const nameParts = [`[HU] ${baseName}`];
+          if (quality && !new RegExp(`\\b${quality}\\b`, "i").test(baseName)) nameParts.push(quality);
+          nameParts.push(audio);
+          const subtitle = info.join(" \u2022 ") + (warned || tooShort || tooLong ? " \u2022 \u26A0 Bizonytalan tal\xE1lat" : "");
           const out = {
-            name: `[HU] ${baseName}`,
+            name: nameParts.join(" \u2022 "),
             title: titleLines.join("\n"),
+            description: titleLines.join("\n"),
             url,
-            quality: quality || "Auto",
+            quality: subtitle,
             type
           };
           if (s.headers && typeof s.headers === "object") out.headers = s.headers;

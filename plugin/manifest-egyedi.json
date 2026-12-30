@@ -1,12 +1,12 @@
 {
   "name": "Magyar Addon bővítmény (egyedi források)",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "scrapers": [
     {
       "id": "filmezek",
       "name": "Filmezek",
       "description": "Filmezek magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -28,7 +28,7 @@
       "id": "jobbmintatv",
       "name": "JobbMintATV",
       "description": "JobbMintATV magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -50,7 +50,7 @@
       "id": "hdmozi",
       "name": "HDMozi",
       "description": "HDMozi magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -72,7 +72,7 @@
       "id": "videa",
       "name": "Videa",
       "description": "Videa magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -94,7 +94,7 @@
       "id": "indavideo",
       "name": "Indavideo",
       "description": "Indavideo magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -116,7 +116,7 @@
       "id": "filmvilag2",
       "name": "Filmvilág2",
       "description": "Filmvilág2 magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -138,7 +138,7 @@
       "id": "mediaklikk",
       "name": "MédiaKlikk",
       "description": "MédiaKlikk magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -160,7 +160,7 @@
       "id": "onlinefilmek",
       "name": "OnlineFilmek",
       "description": "OnlineFilmek magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -182,7 +182,7 @@
       "id": "mesefilm",
       "name": "MeseFilm",
       "description": "MeseFilm magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -204,7 +204,7 @@
       "id": "videakid",
       "name": "Videakid",
       "description": "Videakid magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -226,7 +226,7 @@
       "id": "cinenuovo",
       "name": "CineNuovo",
       "description": "CineNuovo magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -248,7 +248,7 @@
       "id": "filmeksorozatok",
       "name": "FilmekSorozatok",
       "description": "FilmekSorozatok magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -270,7 +270,7 @@
       "id": "sorozatoknet",
       "name": "Sorozatok.net",
       "description": "Sorozatok.net magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -292,7 +292,7 @@
       "id": "mozikatalogus",
       "name": "Mozikatalógus",
       "description": "Mozikatalógus magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -314,7 +314,7 @@
       "id": "filmi",
       "name": "Filmi.hu",
       "description": "Filmi.hu magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -336,7 +336,7 @@
       "id": "onlinefilmekingyen",
       "name": "OnlineFilmekIngyen",
       "description": "OnlineFilmekIngyen magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
@@ -358,7 +358,7 @@
       "id": "sorozatcc",
       "name": "Sorozat.cc",
       "description": "Sorozat.cc magyar forrás a Magyar Addonból.",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "author": "anzo",
       "supportedTypes": [
         "movie",
