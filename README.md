@@ -30,6 +30,23 @@ Node 18 vagy újabb kell. Külső függőség nincs.
 TMDB_API_KEY=... node server.js
 ```
 
+### Vercelre (felhős, serverless)
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fanzo%2FMagyar-addon-Nuvio-by-anzo&env=TMDB_API_KEY&envDescription=TMDB%20API%20kulcs%20a%20magyar%20c%C3%ADmekhez)
+
+1. Nyomd meg a fenti **Deploy** gombot, vagy a Vercel felületén
+   importáld ezt a GitHub-repót (Add New → Project → Import).
+2. A környezeti változók között add meg a `TMDB_API_KEY` értékét
+   (TMDB API kulcs: https://www.themoviedb.org/settings/api).
+3. Deploy után a manifest cím:
+   `https://<projekt-neve>.vercel.app/manifest.json`
+   A beállítási oldal: `https://<projekt-neve>.vercel.app/configure`
+
+Korlátok Vercelen: több forrásoldal adatközponti IP-címet blokkol,
+ezért felhőből kevesebb forrás működhet, mint otthonról; a
+serverless függvény időkorlátja miatt a lassú források kieshetnek.
+A megbízhatóbb változat az otthoni üzemeltetés.
+
 ### systemd szolgáltatásként
 
 Példa unit fájl: `deploy/magyar-addon.service`. Másold a kódot

@@ -443,7 +443,7 @@ function sendHtml(res, code, html) {
   res.end(html);
 }
 
-const server = http.createServer(async (req, res) => {
+async function handler(req, res) {
   try {
     const url = new URL(req.url, 'http://localhost');
     const path = decodeURIComponent(url.pathname);
@@ -500,6 +500,13 @@ const server = http.createServer(async (req, res) => {
     log('Szerver hiba:', e.stack || e.message);
     return sendJson(res, 500, { streams: [] });
   }
-});
+}
 
-server.listen(PORT, () => log(`Saját magyar addon fut: ${PORT}, források: ${SOURCES.map(s => s.id).join(', ')}`));
+module.exports = handler;
+
+// Helyi/otthoni futtatás: node server.js
+// Vercelen az api/index.js hívja ugyanezt a kezelőt serverless függvényként.
+if (require.main === module) {
+  const server = http.createServer(handler);
+  server.listen(PORT, () => log(`Saját magyar addon fut: ${PORT}, források: ${SOURCES.map(s => s.id).join(', ')}`));
+}
