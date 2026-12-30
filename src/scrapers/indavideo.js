@@ -132,6 +132,7 @@ async function scrapeIndavideo(meta) {
           url: stream.url,
           name: stream.quality ? `Indavideo ${stream.quality}` : 'Indavideo',
           title: displayTitle(meta, detail.title || candidate.title),
+          durationSec: detail.durationSec || candidate.durationSec || null,
         });
       }
     });

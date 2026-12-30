@@ -233,6 +233,57 @@ function filterStreams(meta, streams) {
   });
 }
 
+// Találatleírás plusz infóval: [HU] jelölés, forrás, minőség, hossz
+// (csak ha a forrás megadta), teljes film/epizód jelölés, figyelmeztetés
+// bizonytalan találatnál. Ismeretlen adatot nem találunk ki.
+const SOURCE_DOMAINS = {
+  Filmezek: 'filmezek.com', JobbMintATV: 'jobbmintatv.pro', HDMozi: 'hdmozi.hu',
+  Videa: 'videa.hu', Indavideo: 'indavideo.hu', 'Filmvilág2': 'onlinefilmvilag2.eu',
+  'MédiaKlikk': 'mediaklikk.hu', OnlineFilmek: 'filmpont.hu',
+  MeseFilm: 'mese-film.hu', Videakid: 'videakid.hu', CineNuovo: 'cinenuovo.hu',
+  FilmekSorozatok: 'filmeksorozatok.hu', 'Sorozatok.net': 'sorozatok.net',
+};
+
+function decorateStreams(meta, streams) {
+  const isSeries = Boolean(meta.season && meta.episode);
+  return streams.map(s => {
+    const lines = String(s.title || s.name || '').split('\n').map(x => x.trim()).filter(Boolean);
+    const firstLine = lines[0] || meta.hungarianTitle || '';
+    // A második sor gyakran a lejátszó hostja (pl. videa.hu)
+    const hostLine = lines.slice(1).find(l => /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(l)) || null;
+    const source = s._source || String(s.name || '').replace(/\s+\d{3,4}p$/i, '') || 'Forrás';
+    const qualityMatch = `${s.name || ''} ${s.title || ''}`.match(/\b(2160|1440|1080|720|576|480|360|240)p\b/i)
+      || String(s.url || '').match(/[._/-](2160|1440|1080|720|576|480|360|240)p?[._/-]/i);
+    const quality = qualityMatch ? `${qualityMatch[1]}p`
+      : (/\bHLS\b/i.test(s.title || '') || /\.m3u8(\?|$)/.test(s.url || '') ? 'HLS' : null);
+    const durationMin = s.durationSec ? Math.round(s.durationSec / 60) : null;
+    const expectedMin = meta.runtime || null;
+    const tooShort = durationMin && expectedMin && durationMin < expectedMin * 0.55;
+    const tooLong = durationMin && expectedMin && durationMin > expectedMin * 1.6;
+    const warned = /Év\?/.test(s.name || '') || /Évszám nincs/.test(s.title || '');
+
+    const info = [];
+    info.push(hostLine || SOURCE_DOMAINS[source] || source);
+    if (quality) info.push(quality);
+    if (durationMin) info.push(`${durationMin} perc`);
+    if (meta.year && !firstLine.includes(`(${meta.year})`)) info.push(String(meta.year));
+    if (s.uploader) info.push(`Feltöltő: ${s.uploader}`);
+    if (s.views) info.push(`${Number(s.views).toLocaleString('hu-HU')} megtekintés`);
+    if (isSeries) {
+      info.push(`S${String(meta.season).padStart(2, '0')}E${String(meta.episode).padStart(2, '0')} epizód`);
+    } else if (!tooShort) {
+      info.push('Teljes film');
+    }
+
+    const titleLines = [firstLine, `📺 ${info.join(' • ')}`];
+    if (warned || tooShort || tooLong) {
+      titleLines.push('⚠ Bizonytalan találat – lehet, hogy nem a keresett videó');
+    }
+    const baseName = String(s.name || source).replace(/^\[HU\]\s*/i, '');
+    return { ...s, name: `[HU] ${baseName}`, title: titleLines.join('\n') };
+  });
+}
+
 async function getStreams(type, id, cfg = decodeConfig(null)) {
   const key = type + ':' + id + ':' + configKey(cfg);
   const hit = cache.get(key);
@@ -249,6 +300,7 @@ async function getStreams(type, id, cfg = decodeConfig(null)) {
   }
 
   const ttl = streams.length ? 6 * 3600 * 1000 : 60 * 1000; // negatív cache 60 mp
+  streams = decorateStreams(meta, streams);
   cache.set(key, { streams, expires: Date.now() + ttl });
   return streams;
 }
@@ -342,7 +394,7 @@ async function getMetaDetail(type, rawId) {
 
 const manifest = {
   id: 'hu.sajat.magyar-addon',
-  version: '0.3.1',
+  version: '0.3.2',
   name: 'Saját Magyar Streaming',
   description: 'Saját üzemeltetésű magyar szinkronos források, beállítási oldallal',
   resources: ['catalog', 'meta', 'stream'],
@@ -503,6 +555,7 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
+module.exports.decorateStreams = decorateStreams;
 
 // Helyi/otthoni futtatás: node server.js
 // Vercelen az api/index.js hívja ugyanezt a kezelőt serverless függvényként.

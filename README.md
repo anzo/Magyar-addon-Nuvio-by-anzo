@@ -68,6 +68,10 @@ http://<a-géped-címe>:7010/manifest.json
 Otthoni hálózaton ez a gép helyi IP-címe. Állapot és forrásonkénti
 statisztika: `http://<a-géped-címe>:7010/api/health`.
 
+A találatok leírása plusz infót is tartalmaz, ha az adat ismert:
+[HU] jelölés, forrás, minőség, hossz percben, évszám, teljes
+film/epizód jelölés, bizonytalan találatnál figyelmeztetés.
+
 ### Katalógusok
 
 Az addon két katalógussort ad a Nuvio/Stremio kezdőképernyőjére:

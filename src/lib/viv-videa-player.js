@@ -193,6 +193,7 @@ async function scrapeVideaFamily(host, label, meta) {
           url: stream.url,
           name: stream.quality ? `${label} ${stream.quality}` : label,
           title: displayTitle(meta, candidate.title),
+          durationSec: candidate.durationSec || null,
         });
       }
     });

@@ -1,6 +1,6 @@
 {
   "name": "magyar-addon",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Magyar szinkronos film- és sorozatforrásokat kereső Nuvio/Stremio addon, saját üzemeltetésre",
   "main": "server.js",
   "scripts": {
