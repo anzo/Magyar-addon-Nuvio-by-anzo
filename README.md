@@ -69,7 +69,9 @@ Otthoni hálózaton ez a gép helyi IP-címe. Állapot és forrásonkénti
 statisztika: `http://<a-géped-címe>:7010/api/health`.
 
 A találatok leírása plusz infót is tartalmaz, ha az adat ismert:
-[HU] jelölés, forrás, minőség, hossz percben, évszám, teljes
+[HU] jelölés, forrás, minőség, hangsáv (Magyar szinkron / Magyar
+felirat, ha a cím vagy a forrás alapján biztos; egyébként
+„Szinkron/felirat nem ismert”), hossz percben, évszám, teljes
 film/epizód jelölés, bizonytalan találatnál figyelmeztetés.
 
 ### Katalógusok

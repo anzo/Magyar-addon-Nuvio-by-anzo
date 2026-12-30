@@ -261,10 +261,25 @@ function decorateStreams(meta, streams) {
     const tooShort = durationMin && expectedMin && durationMin < expectedMin * 0.55;
     const tooLong = durationMin && expectedMin && durationMin > expectedMin * 1.6;
     const warned = /Év\?/.test(s.name || '') || /Évszám nincs/.test(s.title || '');
+    // Hangsáv jelölése: címben/URL-ben szereplő „szinkron”/„felirat”
+    // jelzés az elsődleges; feliratjelzés nélkül a szinkronos
+    // forrásoldalak találata Magyar szinkron, a közösségi feltöltések
+    // (Videa/Indavideo) jelzés nélkül „nem ismert” maradnak.
+    const audioText = normalizeTitle(`${s.name || ''} ${s.title || ''} ${s.url || ''}`);
+    const hasDub = /\bszinkron/.test(audioText);
+    const hasSub = /\bfelirat/.test(audioText);
+    const hungarianBroadcast = ['Filmezek', 'JobbMintATV', 'HDMozi', 'Filmvilág2',
+      'MédiaKlikk', 'OnlineFilmek', 'MeseFilm', 'Videakid', 'CineNuovo',
+      'FilmekSorozatok', 'Sorozatok.net'].includes(source);
+    const audio = hasDub && hasSub ? 'Magyar szinkron + felirat'
+      : hasSub ? 'Magyar felirat'
+      : (hasDub || hungarianBroadcast) ? 'Magyar szinkron'
+      : 'Szinkron/felirat nem ismert';
 
     const info = [];
     info.push(hostLine || SOURCE_DOMAINS[source] || source);
     if (quality) info.push(quality);
+    info.push(audio);
     if (durationMin) info.push(`${durationMin} perc`);
     if (meta.year && !firstLine.includes(`(${meta.year})`)) info.push(String(meta.year));
     if (s.uploader) info.push(`Feltöltő: ${s.uploader}`);
@@ -394,7 +409,7 @@ async function getMetaDetail(type, rawId) {
 
 const manifest = {
   id: 'hu.sajat.magyar-addon',
-  version: '0.3.2',
+  version: '0.3.3',
   name: 'Saját Magyar Streaming',
   description: 'Saját üzemeltetésű magyar szinkronos források, beállítási oldallal',
   resources: ['catalog', 'meta', 'stream'],
