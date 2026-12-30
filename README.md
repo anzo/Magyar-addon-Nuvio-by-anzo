@@ -32,11 +32,20 @@ https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/mai
 ```
 
 Frissítés után kapcsold be a **„Magyar Addon (összes forrás)”**
-providert. A forrásonkénti providerek alapból ki vannak kapcsolva:
-azokat csak akkor kapcsold be, ha az összesített helyett egy-egy
-oldalt szeretnél külön használni, különben a találatok duplázódnak.
-Az összesített provider beállításaiban forrásonként is ki-be
+providert. A provider beállításaiban forrásonként is ki-be
 kapcsolhatod a keresést.
+
+Ha az összesített helyett egy-egy oldalt szeretnél külön
+providerként használni, ahhoz külön repository cím tartozik:
+
+```
+https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/plugin/manifest-egyedi.json
+```
+
+Ebben mind a 17 forrás külön provider, mindegyik bekapcsolható és
+kikapcsolható. A két repositoryt ne add hozzá egyszerre, mert a
+találatok duplázódnak: vagy az összesítettet használd, vagy az
+egyedieket.
 
 A magyar címeket a bővítmény kulcs nélkül is megtalálja (Wikidata
 alapján). Ha pontosabb címegyezést szeretnél, a provider
@@ -162,6 +171,15 @@ hibakezelés, valamint mind a 17 forrásmodul a forrásoldalak nyilvános
 szerkezete alapján készült.
 
 ## Változások
+
+### Bővítmény 1.0.1
+
+- Javítás: a forrásonkénti providerek a manifestben `enabled: false`
+  értékkel szerepeltek, amit a Nuvio „a repó által letiltva”
+  jelölésként kezel: a kapcsolójuk szürke volt, nem lehetett
+  bekapcsolni őket. A fő repository cím most csak az összesített
+  providert tartalmazza, az egyedi források külön címen
+  (`plugin/manifest-egyedi.json`) érhetők el, mind bekapcsolhatóan.
 
 ### Bővítmény 1.0.0
 

@@ -41,7 +41,7 @@ const SOURCES = [
   ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 15000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
 ];
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 
 function allEntrySource() {
   return [
@@ -84,6 +84,7 @@ mkdirSync(entriesDir, { recursive: true });
 mkdirSync(providersDir, { recursive: true });
 
 const scrapers = [];
+const singleScrapers = [];
 
 // Összes forrás egy providerben — ez az alapértelmezett, így a
 // metaadat-feloldás és a keresés egy körben történik.
@@ -103,14 +104,18 @@ scrapers.push({
   contentLanguage: ['hu'],
 });
 
-// Forrásonkénti providerek, alapból kikapcsolva: aki csak egy-egy
-// oldalt szeretne, kapcsolja be az összesített helyett (különben a
-// találatok duplázódnak).
+// Forrásonkénti providerek külön manifestbe. A Nuvio manifestjében az
+// enabled: false nem „alapból kikapcsolt, de bekapcsolható” állapotot
+// jelent, hanem „a repó által letiltva” jelölést: a kapcsoló szürke,
+// a felhasználó nem tudja bekapcsolni. Ezért az egyedi providerek
+// külön repository címen érhetők el, enabled: true értékkel; a két
+// manifestet nem érdemes egyszerre hozzáadni, mert a találatok
+// duplázódnak.
 for (const source of SOURCES) {
   const [id, name, domain] = source;
   writeFileSync(join(entriesDir, `${id}.js`), singleEntrySource(source));
   bundle(join(entriesDir, `${id}.js`), join(providersDir, `${id}.js`));
-  scrapers.push({
+  singleScrapers.push({
     id,
     name,
     description: `${name} magyar forrás a Magyar Addonból.`,
@@ -118,7 +123,7 @@ for (const source of SOURCES) {
     author: 'anzo',
     supportedTypes: ['movie', 'tv'],
     filename: `providers/${id}.js`,
-    enabled: false,
+    enabled: true,
     hasSettings: true,
     formats: ['mp4', 'm3u8'],
     logo: `https://www.google.com/s2/favicons?domain=${domain}&sz=128`,
@@ -132,5 +137,17 @@ const manifest = {
   scrapers,
 };
 writeFileSync(join(here, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+
+const singleManifest = {
+  name: 'Magyar Addon bővítmény (egyedi források)',
+  version: VERSION,
+  scrapers: singleScrapers,
+};
+writeFileSync(
+  join(here, 'manifest-egyedi.json'),
+  JSON.stringify(singleManifest, null, 2) + '\n'
+);
 rmSync(entriesDir, { recursive: true, force: true });
-console.log(`Kész: ${scrapers.length} provider, plugin/manifest.json`);
+console.log(
+  `Kész: ${scrapers.length} összesített + ${singleScrapers.length} egyedi provider, plugin/manifest.json + plugin/manifest-egyedi.json`
+);
