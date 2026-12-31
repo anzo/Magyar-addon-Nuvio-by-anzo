@@ -128,16 +128,25 @@ function withTimeout(promise, ms) {
 //   /<config>/manifest.json, /<config>/stream/movie/tt....json
 // Mezők: off (kikapcsolt forrásazonosítók), maxPerSource (0 = korlátlan),
 // sort: 'source' (forrássorrend) vagy 'quality' (minőség szerint).
+const CATALOGS = [
+  { type: 'movie', id: 'hu-movies-new', name: 'Magyar szinkronos újdonságok – filmek' },
+  { type: 'series', id: 'hu-series-new', name: 'Magyar szinkronos újdonságok – sorozatok' },
+  { type: 'movie', id: 'hu-movies-top', name: 'Magyar szinkronos film toplista' },
+  { type: 'series', id: 'hu-series-top', name: 'Magyar szinkronos sorozat toplista' },
+];
+
 function decodeConfig(segment) {
-  const empty = { off: [], maxPerSource: 0, sort: 'source' };
+  const empty = { off: [], maxPerSource: 0, sort: 'source', catOff: [] };
   if (!segment) return empty;
   try {
     const obj = JSON.parse(Buffer.from(segment, 'base64url').toString('utf8'));
     const ids = new Set(SOURCES.map(s => s.id));
+    const catIds = new Set(CATALOGS.map(c => c.id));
     return {
       off: Array.isArray(obj.off) ? obj.off.filter(id => ids.has(id)) : [],
       maxPerSource: Number.isInteger(obj.maxPerSource) && obj.maxPerSource > 0 ? Math.min(obj.maxPerSource, 50) : 0,
       sort: obj.sort === 'quality' ? 'quality' : 'source',
+      catOff: Array.isArray(obj.catOff) ? obj.catOff.filter(id => catIds.has(id)) : [],
     };
   } catch { return empty; }
 }
@@ -147,7 +156,7 @@ function encodeConfig(cfg) {
 }
 
 function configKey(cfg) {
-  return [...cfg.off].sort().join(',') + '|' + cfg.maxPerSource + '|' + cfg.sort;
+  return [...cfg.off].sort().join(',') + '|' + cfg.maxPerSource + '|' + cfg.sort + '|' + [...(cfg.catOff||[])].sort().join(',');
 }
 
 function qualityRank(stream) {
@@ -350,11 +359,130 @@ function catalogItem(type, item) {
   };
 }
 
-async function getCatalog(type, catalogId, extra = {}) {
+// Ellenőrzött újdonságsorok: TMDB népszerű, friss címek közül csak
+// azok kerülnek be, amelyekhez a saját források közül legalább egy
+// tényleges találatot ad. Így kezdőknél nem lesz üres találat.
+// A szűrés drága, ezért az eredmény 12 óráig cache-elt, induláskor
+// háttérben előmelegítjük, lejáratkor a régi lista azonnal megy ki,
+// miközben háttérben frissül (stale-while-revalidate).
+const VERIFY_SOURCE_IDS = ['filmezek', 'videa', 'filmvilag2', 'jobbmintatv',
+  'hdmozi', 'sorozatoknet', 'mozikatalogus', 'cinenuovo', 'filmi',
+  'onlinefilmekingyen', 'videakid', 'mesefilm'];
+const verifiedCache = new Map(); // type+cfg -> {items, expires}
+const verifiedInflight = new Map();
+const titleCheckCache = new Map(); // type:tmdbId:off -> {ok, expires}
+
+function candidateMeta(type, item) {
+  const date = item.release_date || item.first_air_date || '';
+  return {
+    type, imdbId: null, tmdbId: String(item.id),
+    season: type === 'series' ? 1 : null,
+    episode: type === 'series' ? 1 : null,
+    hungarianTitle: item.title || item.name,
+    englishTitle: item.original_title || item.original_name || item.title || item.name,
+    year: date ? date.slice(0, 4) : null, runtime: null,
+  };
+}
+
+// Igaz, ha legalább egy (bekapcsolt) forrás találatot ad. Első
+// találatnál azonnal visszatér, nem várja meg a lassú forrásokat.
+async function hasPlayable(meta, cfg) {
+  const key = meta.type + ':' + meta.tmdbId + ':' + [...cfg.off].sort().join(',');
+  const hit = titleCheckCache.get(key);
+  if (hit && hit.expires > Date.now()) return hit.ok;
+  const active = SOURCES.filter(s => VERIFY_SOURCE_IDS.includes(s.id) && !cfg.off.includes(s.id));
+  const ok = await new Promise(resolve => {
+    let pending = active.length;
+    if (!pending) return resolve(false);
+    let done = false;
+    for (const s of active) {
+      const st = stats[s.id];
+      if (st.breakerUntil > Date.now()) { if (--pending === 0 && !done) resolve(false); continue; }
+      const t0 = Date.now(); st.runs++;
+      withTimeout(Promise.resolve().then(() => s.fn(meta)), Math.min(s.timeout, 9000))
+        .then(streams => {
+          st.lastMs = Date.now() - t0;
+          // Csak teljes hosszúságú találat számít: ismert hossz
+          // esetén filmnél legalább 40, epizódnál legalább 15 perc
+          // (előzetes/trailer így nem kerül be ellenőrzött címként).
+          const minSec = meta.type === 'series' ? 900 : 2400;
+          const list = filterStreams(meta, Array.isArray(streams) ? streams : [])
+            .filter(x => !x.durationSec || x.durationSec >= minSec);
+          if (list.length) st.hits++;
+          if (list.length && !done) { done = true; resolve(true); }
+        })
+        .catch(e => {
+          st.errors++; st.lastMs = Date.now() - t0; st.lastError = e.message;
+          st.breakerUntil = Date.now() + (/timeout|aborted/i.test(e.message) ? 2 : 15) * 60 * 1000;
+        })
+        .finally(() => { if (--pending === 0 && !done) { done = true; resolve(false); } });
+    }
+  });
+  titleCheckCache.set(key, { ok, expires: Date.now() + (ok ? 24 : 6) * 3600 * 1000 });
+  return ok;
+}
+
+async function buildVerifiedCatalog(type, cfg) {
+  const kind = type === 'series' ? 'tv' : 'movie';
+  const to = new Date(Date.now() - 60 * 24 * 3600 * 1000) // legalább 2 hónapja bemutatott: szinkronnak idő kell, előzetes nem számít.toISOString().slice(0, 10);
+  const from = new Date(Date.now() - 3 * 365 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const dateField = type === 'series' ? 'first_air_date' : 'primary_release_date';
+  const voteMin = type === 'series' ? 100 : 300;
+  const candidates = [];
+  for (let page = 1; page <= 3 && candidates.length < 60; page++) {
+    const url = `https://api.themoviedb.org/3/discover/${kind}?api_key=${TMDB_KEY}&language=hu-HU&sort_by=popularity.desc&vote_count.gte=${voteMin}&with_original_language=en|hu&without_genres=10763,10767,10764&${dateField}.gte=${from}&${dateField}.lte=${to}&page=${page}&include_adult=false`;
+    let data = await fetchJson(url, 20000).catch(e => { log('TMDB discover hiba:', e.message); return null; });
+    if (!data) { // egyszeri újrapróbálás átmeneti hibánál
+      await new Promise(r => setTimeout(r, 2000));
+      data = await fetchJson(url, 20000).catch(e => { log('TMDB discover hiba (újra):', e.message); return null; });
+    }
+    if (!data || !(data.results || []).length) break;
+    candidates.push(...data.results.filter(i => (i.title || i.name) && i.poster_path));
+  }
+  const verified = [];
+  const queue = [...candidates];
+  async function worker() {
+    while (queue.length && verified.length < 40) {
+      const item = queue.shift();
+      const meta = candidateMeta(type, item);
+      if (await hasPlayable(meta, cfg).catch(() => false)) verified.push({ item, rank: candidates.indexOf(item) });
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  verified.sort((a, b) => a.rank - b.rank);
+  const items = verified.slice(0, 40).map(v => catalogItem(type, v.item));
+  log('Ellenőrzött katalógus', type, items.length, 'cím', candidates.length, 'jelöltből');
+  return items;
+}
+
+function getVerifiedCatalog(type, cfg) {
+  const key = type + ':' + [...cfg.off].sort().join(',');
+  const hit = verifiedCache.get(key);
+  if (hit && hit.expires > Date.now()) return Promise.resolve(hit.items);
+  if (!verifiedInflight.has(key)) {
+    const job = buildVerifiedCatalog(type, cfg)
+      .then(items => {
+        if (items.length) verifiedCache.set(key, { items, expires: Date.now() + 12 * 3600 * 1000 });
+        return items.length ? items : (hit ? hit.items : items);
+      })
+      .catch(e => { log('Ellenőrzött katalógus hiba:', e.message); return hit ? hit.items : []; })
+      .finally(() => verifiedInflight.delete(key));
+    verifiedInflight.set(key, job);
+  }
+  // Lejárt, de van régi lista: azonnal azt adjuk, frissítés háttérben.
+  if (hit) return Promise.resolve(hit.items);
+  return verifiedInflight.get(key);
+}
+
+async function getCatalog(type, catalogId, extra = {}, cfg = decodeConfig(null)) {
   if (!TMDB_KEY) return [];
   const skip = parseInt(extra.skip || '0', 10) || 0;
-  const page = Math.floor(skip / 20) + 1;
   const search = (extra.search || '').trim();
+  if (!search && (catalogId === 'hu-movies-new' || catalogId === 'hu-series-new')) {
+    const items = await getVerifiedCatalog(type, cfg);
+    return items.slice(skip, skip + 20);
+  }
+  const page = Math.floor(skip / 20) + 1;
   const key = `${type}:${catalogId}:${page}:${search}`;
   const hit = catalogCache.get(key);
   if (hit && hit.expires > Date.now()) return hit.items;
@@ -364,9 +492,7 @@ async function getCatalog(type, catalogId, extra = {}) {
   if (search) {
     url = `https://api.themoviedb.org/3/search/${kind}?api_key=${TMDB_KEY}&language=hu-HU&query=${encodeURIComponent(search)}&page=${page}&include_adult=false`;
   } else {
-    // Népszerű, sok szavazattal rendelkező címek: ezekhez jellemzően
-    // magyar szinkron is elérhető a forrásokon.
-    const today = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString().slice(0, 10); // csak legalább 3 hónapja bemutatott címek
+    const today = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString().slice(0, 10);
     const dateFilter = type === 'series' ? `first_air_date.lte=${today}` : `primary_release_date.lte=${today}`;
     url = `https://api.themoviedb.org/3/discover/${kind}?api_key=${TMDB_KEY}&language=hu-HU&sort_by=popularity.desc&vote_count.gte=1000&with_original_language=en|hu&without_genres=10763,10767,10764&${dateFilter}&page=${page}&include_adult=false`;
   }
@@ -416,20 +542,22 @@ async function getMetaDetail(type, rawId) {
 
 const manifest = {
   id: 'hu.sajat.magyar-addon',
-  version: '0.4.0',
+  version: '0.5.0',
   name: 'Saját Magyar Streaming',
   description: 'Saját üzemeltetésű magyar szinkronos források, beállítási oldallal',
   resources: ['catalog', 'meta', 'stream'],
   types: ['movie', 'series'],
   idPrefixes: ['tt', 'tmdb:'],
-  catalogs: [
-    { type: 'movie', id: 'hu-movies-top', name: 'Magyar szinkronos film toplista',
-      extra: [{ name: 'skip' }, { name: 'search' }] },
-    { type: 'series', id: 'hu-series-top', name: 'Magyar szinkronos sorozat toplista',
-      extra: [{ name: 'skip' }, { name: 'search' }] },
-  ],
+  catalogs: CATALOGS.map(c => ({ ...c, extra: [{ name: 'skip' }, { name: 'search' }] })),
   behaviorHints: { configurable: true, configurationRequired: false },
 };
+
+function buildManifest(cfg) {
+  return {
+    ...manifest,
+    catalogs: manifest.catalogs.filter(c => !(cfg.catOff || []).includes(c.id)),
+  };
+}
 
 function sendJson(res, code, obj) {
   const body = JSON.stringify(obj);
@@ -445,6 +573,8 @@ function sendJson(res, code, obj) {
 function configurePage(cfg) {
   const rows = SOURCES.map(s => `
       <label class="row"><input type="checkbox" data-source="${s.id}" ${cfg.off.includes(s.id) ? '' : 'checked'}> ${s.name}</label>`).join('');
+  const catRows = CATALOGS.map(c => `
+      <label class="row"><input type="checkbox" data-catalog="${c.id}" ${(cfg.catOff || []).includes(c.id) ? '' : 'checked'}> ${c.name}</label>`).join('');
   return `<!DOCTYPE html>
 <html lang="hu"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -461,6 +591,10 @@ textarea{width:100%;box-sizing:border-box;background:#1e2128;color:#eee;border:1
 a{color:#b79cff}
 </style></head><body><main>
 <h1>Saját Magyar Streaming — beállítások</h1>
+<h2>Katalógusok a kezdőképernyőn</h2>
+<div id="catalogs">${catRows}
+</div>
+<p class="note">Az újdonságsorokba csak olyan cím kerül, amelyhez legalább egy forrás tényleges találatot ad.</p>
 <h2>Források</h2>
 <div id="sources">${rows}
 </div>
@@ -486,14 +620,15 @@ a{color:#b79cff}
 <script>
 function currentConfig(){
   const off=[...document.querySelectorAll('[data-source]')].filter(c=>!c.checked).map(c=>c.dataset.source);
+  const catOff=[...document.querySelectorAll('[data-catalog]')].filter(c=>!c.checked).map(c=>c.dataset.catalog);
   const maxPerSource=parseInt(document.getElementById('max').value,10)||0;
   const sort=document.getElementById('sort').value;
-  return {off,maxPerSource,sort};
+  return {off,maxPerSource,sort,catOff};
 }
 function manifestUrl(){
   const cfg=currentConfig();
   const encoded=btoa(JSON.stringify(cfg)).split('+').join('-').split('/').join('_').replace(/=+$/,'');
-  const empty=cfg.off.length===0&&cfg.maxPerSource===0&&cfg.sort==='source';
+  const empty=cfg.off.length===0&&cfg.maxPerSource===0&&cfg.sort==='source'&&cfg.catOff.length===0;
   return location.origin+(empty?'':'/'+encoded)+'/manifest.json';
 }
 function refresh(){document.getElementById('url').value=manifestUrl();document.getElementById('copied').textContent='';}
@@ -526,7 +661,7 @@ async function handler(req, res) {
     const cfg = cfgMatch ? decodeConfig(cfgMatch[1]) : decodeConfig(null);
     const effPath = cfgMatch ? cfgMatch[2] : path;
     if (effPath === '/configure') return sendHtml(res, 200, configurePage(cfg));
-    if (effPath === '/manifest.json') return sendJson(res, 200, manifest);
+    if (effPath === '/manifest.json') return sendJson(res, 200, buildManifest(cfg));
     if (path === '/api/health') {
       return sendJson(res, 200, {
         status: 'ok', version: manifest.version,
@@ -546,7 +681,7 @@ async function handler(req, res) {
           if (k) extra[decodeURIComponent(k)] = decodeURIComponent(v || '');
         }
       }
-      const metas = await getCatalog(catMatch[1], catMatch[2], extra).catch(e => { log('Katalógus hiba:', e.message); return []; });
+      const metas = await getCatalog(catMatch[1], catMatch[2], extra, cfg).catch(e => { log('Katalógus hiba:', e.message); return []; });
       return sendJson(res, 200, { metas });
     }
     const metaMatch = effPath.match(/^\/meta\/(movie|series)\/(.+)\.json$/);
@@ -583,5 +718,17 @@ module.exports.decorateStreams = decorateStreams;
 // Vercelen az api/index.js hívja ugyanezt a kezelőt serverless függvényként.
 if (require.main === module) {
   const server = http.createServer(handler);
-  server.listen(PORT, () => log(`Saját magyar addon fut: ${PORT}, források: ${SOURCES.map(s => s.id).join(', ')}`));
+  server.listen(PORT, () => {
+    log(`Saját magyar addon fut: ${PORT}, források: ${SOURCES.map(s => s.id).join(', ')}`);
+    if (TMDB_KEY) {
+      // Ellenőrzött újdonságsorok előmelegítése háttérben, hogy az
+      // első katalóguskérés ne várjon a forrásellenőrzésre.
+      setTimeout(async () => {
+        for (const type of ['movie', 'series']) {
+          await getVerifiedCatalog(type, decodeConfig(null)).catch(() => []);
+        }
+        log('Ellenőrzött katalógusok előmelegítve');
+      }, 5000);
+    }
+  });
 }

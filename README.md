@@ -122,20 +122,33 @@ film/epizód jelölés, bizonytalan találatnál figyelmeztetés.
 
 ### Katalógusok
 
-Az addon két katalógussort ad a Nuvio/Stremio kezdőképernyőjére:
+Az addon négy katalógussort ad a Nuvio/Stremio kezdőképernyőjére:
 
+- **Magyar szinkronos újdonságok – filmek**
+- **Magyar szinkronos újdonságok – sorozatok**
 - **Magyar szinkronos film toplista**
 - **Magyar szinkronos sorozat toplista**
 
-A sorok a TMDB népszerűségi listájából készülnek magyar címekkel és
-plakátokkal (TMDB kulcs kell hozzá); a címekre kattintva az addon
+Az újdonságsorok kezdőknek készültek: az elmúlt három év népszerű
+TMDB-címei közül csak azok kerülnek be, amelyekhez a saját források
+közül legalább egy tényleges találatot ad (sorozatnál az első évad
+első részére ellenőrizve), így kattintás után nem üres találat fogad.
+Az ellenőrzés eredménye 12 óráig cache-elt, a szerver induláskor
+háttérben előmelegíti, lejáratkor a régi lista azonnal kimegy,
+miközben háttérben frissül. Felhős (Vercel) üzemben az első kérés
+lassabb lehet, mert ott nincs előmelegítés, és adatközponti IP-ről
+kevesebb forrás ad találatot.
+
+A toplisták a TMDB népszerűségi listájából készülnek magyar címekkel
+és plakátokkal (TMDB kulcs kell hozzá); a címekre kattintva az addon
 forrásai keresnek magyar szinkronos találatot. A katalógusokban
-keresni is lehet.
+keresni is lehet. A sorok a beállítási oldalon egyenként
+kikapcsolhatók.
 
 ### Beállítási oldal
 
-A `http://<a-géped-címe>:7010/configure` oldalon forrásonként ki-be
-kapcsolhatod a keresést, beállíthatod a találatok sorrendjét (forrás
+A `http://<a-géped-címe>:7010/configure` oldalon katalógusonként és
+forrásonként ki-be kapcsolhatod a sorokat és a keresést, beállíthatod a találatok sorrendjét (forrás
 vagy minőség szerint) és a forrásonkénti maximum találatszámot. A
 beállítás a manifest címébe kódolódik. A „Cím másolása” gombbal
 másold ki az egyéni manifest címet, majd Nuvióban a Beállítások →
@@ -171,6 +184,15 @@ hibakezelés, valamint mind a 17 forrásmodul a forrásoldalak nyilvános
 szerkezete alapján készült.
 
 ## Változások
+
+### 0.5.0
+
+- Két új, ellenőrzött katalógussor kezdőknek: „Magyar szinkronos
+  újdonságok – filmek” és „– sorozatok”. Csak olyan cím kerül be,
+  amelyhez legalább egy forrás tényleges találatot ad. Az eredmény
+  12 óráig cache-elt, induláskor előmelegítve.
+- A katalógussorok a beállítási oldalon egyenként kapcsolhatók; a
+  meglévő két toplista megmaradt.
 
 ### Bővítmény 1.0.2
 
