@@ -1,5 +1,7 @@
 # Magyar Addon — Nuvio/Stremio kiegészítő
 
+![Magyar Addon logó](logo.svg)
+
 Magyar szinkronos filmeket és sorozatokat kereső addon Nuvióhoz és Stremióhoz,
 **saját üzemeltetésre**, valamint Nuvio **bővítményként** (plugin),
 szerver nélkül is. A kiegészítő több magyar oldal találatait gyűjti össze
@@ -184,6 +186,17 @@ hibakezelés, valamint mind a 17 forrásmodul a forrásoldalak nyilvános
 szerkezete alapján készült.
 
 ## Változások
+
+### 0.5.1 / Bővítmény 1.0.3
+
+- Saját logó (`logo.svg`, a szerver PNG-ként is kiszolgálja): piros-fehér-zöld lejátszásjel sötét
+  háttéren, HU jelöléssel. A kiegészítő manifestje `logo` és
+  `background` mezőben hivatkozza (a szerver `/logo.png` címen
+  szolgálja ki, a beállítási oldalon is megjelenik), a bővítmény
+  összesített providere és mindkét repository manifestje szintén
+  ezt a logót kapta. Frissítéshez a kiegészítőt a Nuvióban
+  frissítsd (ha nem jelenik meg, vedd fel újra ugyanazzal a
+  címmel), a bővítménynél frissítsd a repositoryt.
 
 ### 0.5.0
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect x="4" y="4" width="504" height="504" rx="105" fill="#0d1424"/>
+  <clipPath id="play"><polygon points="150,110 150,402 410,256"/></clipPath>
+  <g clip-path="url(#play)">
+    <rect x="0" y="110" width="512" height="98" fill="#ce2029"/>
+    <rect x="0" y="208" width="512" height="97" fill="#ffffff"/>
+    <rect x="0" y="305" width="512" height="97" fill="#009646"/>
+  </g>
+  <rect x="358" y="400" width="112" height="64" rx="21" fill="#ffffff"/>
+  <text x="414" y="432" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="bold" fill="#0d1424" text-anchor="middle" dominant-baseline="central">HU</text>
+</svg>

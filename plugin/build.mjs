@@ -41,7 +41,8 @@ const SOURCES = [
   ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 15000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
 ];
 
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
+const LOGO = 'https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/logo.svg';
 
 function allEntrySource() {
   return [
@@ -101,6 +102,7 @@ scrapers.push({
   enabled: true,
   hasSettings: true,
   formats: ['mp4', 'm3u8'],
+  logo: LOGO,
   contentLanguage: ['hu'],
 });
 
@@ -134,6 +136,7 @@ for (const source of SOURCES) {
 const manifest = {
   name: 'Magyar Addon bővítmény',
   version: VERSION,
+  logo: LOGO,
   scrapers,
 };
 writeFileSync(join(here, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
@@ -141,6 +144,7 @@ writeFileSync(join(here, 'manifest.json'), JSON.stringify(manifest, null, 2) + '
 const singleManifest = {
   name: 'Magyar Addon bővítmény (egyedi források)',
   version: VERSION,
+  logo: LOGO,
   scrapers: singleScrapers,
 };
 writeFileSync(
