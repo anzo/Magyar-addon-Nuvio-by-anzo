@@ -2,12 +2,16 @@
 /*
  * Metaadat-feloldás TMDB azonosítóból a bővítményhez.
  * Sorrend:
- *  1. TMDB API, ha a felhasználó megadta a saját kulcsát a bővítmény
- *     beállításaiban (magyar + eredeti cím, évszám, hossz, IMDb id).
+ *  1. TMDB API a felhasználó saját kulcsával, vagy a Nuvio futtatója
+ *     által globálisan átadott TMDB_API_KEY értékkel (magyar +
+ *     eredeti cím, évszám, hossz, IMDb id). Korábban csak a saját
+ *     kulcsot néztük, ezért a legtöbb készüléken a lassabb és
+ *     hiányosabb Wikidata-út futott, ami több címnél üres találatot
+ *     adott, mielőtt a forráskeresés elindult volna.
  *  2. Wikidata (kulcs nélkül): a TMDB azonosító tulajdonság alapján
  *     magyar/angol cím, évszám, IMDb id; az angol címet és hosszt
  *     szükség esetén a Cinemeta egészíti ki.
- * A kulcsot sosem ágyazzuk a kódba.
+ * A kulcsot sosem ágyazzuk a kódba és nem naplózzuk.
  */
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
@@ -80,7 +84,7 @@ async function metaFromWikidata(tmdbId, mediaType, season, episode) {
   const search = await fetchJson(
     'https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=' +
       encodeURIComponent(`haswbstatement:${prop}=${tmdbId}`),
-    8000,
+    5000,
     'MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)'
   );
   const hit = search && search.query && search.query.search && search.query.search[0];
@@ -89,7 +93,7 @@ async function metaFromWikidata(tmdbId, mediaType, season, episode) {
   const data = await fetchJson(
     'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels|aliases|claims&languages=hu|en&ids=' +
       encodeURIComponent(hit.title),
-    8000,
+    5000,
     'MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)'
   );
   const entity = data && data.entities && data.entities[hit.title];
@@ -141,11 +145,40 @@ async function metaFromWikidata(tmdbId, mediaType, season, episode) {
   };
 }
 
-async function resolveMeta(tmdbId, mediaType, season, episode) {
+function normalizeArgs(tmdbId, mediaType, season, episode) {
+  // A Nuvio változatonként eltérően adhatja át: „603”, 603 vagy
+  // „tmdb:603”, a típus pedig „movie”/„tv” vagy „series” is lehet.
+  const id = String(tmdbId == null ? '' : tmdbId).replace(/^tmdb:/i, '').trim();
+  const type = /^(tv|series|show)$/i.test(String(mediaType || '')) ? 'tv' : 'movie';
+  const s = season == null || season === '' ? null : parseInt(season, 10);
+  const e = episode == null || episode === '' ? null : parseInt(episode, 10);
+  return {
+    tmdbId: id,
+    mediaType: type,
+    season: Number.isFinite(s) ? s : null,
+    episode: Number.isFinite(e) ? e : null,
+  };
+}
+
+function tmdbApiKey() {
+  const own = String(settings().tmdbApiKey || '').trim();
+  if (own) return own;
+  try {
+    if (typeof globalThis !== 'undefined' && globalThis.TMDB_API_KEY) {
+      return String(globalThis.TMDB_API_KEY).trim();
+    }
+  } catch (e) { /* nincs futtatói kulcs */ }
+  return '';
+}
+
+async function resolveMeta(rawTmdbId, rawMediaType, rawSeason, rawEpisode) {
+  const { tmdbId, mediaType, season, episode } =
+    normalizeArgs(rawTmdbId, rawMediaType, rawSeason, rawEpisode);
+  if (!tmdbId) return null;
   const key = `${mediaType}:${tmdbId}:${season || ''}:${episode || ''}`;
   if (metaCache[key]) return metaCache[key];
 
-  const apiKey = String(settings().tmdbApiKey || '').trim();
+  const apiKey = tmdbApiKey();
   let meta = null;
   if (apiKey) meta = await metaFromTmdb(tmdbId, mediaType, season, episode, apiKey);
   if (!meta || !meta.hungarianTitle) {

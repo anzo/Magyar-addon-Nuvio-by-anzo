@@ -41,7 +41,7 @@ const SOURCES = [
   ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 15000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
 ];
 
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const LOGO = 'https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/logo.svg';
 
 function allEntrySource() {

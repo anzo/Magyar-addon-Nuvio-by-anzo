@@ -377,7 +377,14 @@ function loadIndex() {
   }
   return indexCache.promise;
 }
-loadIndex();
+// Előtöltés csak szerveren (Node): a Nuvio bővítmény QuickJS
+// futtatójában a fetch szinkron blokkol, így a betöltéskori
+// indexletöltés minden keresést (filmeket is) lassítana, és lassú
+// készüléken időkorlátba ütközhet. Ott az index az első sorozat-
+// kereséskor töltődik le.
+if (typeof process !== 'undefined' && process.versions && process.versions.node) {
+  loadIndex();
+}
 const channelCache = new Map();
 async function channelPage(url) {
   const hit = channelCache.get(url);

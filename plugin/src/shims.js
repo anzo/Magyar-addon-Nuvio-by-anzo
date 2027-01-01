@@ -153,7 +153,7 @@ ShimBuffer.alloc = function (n) {
 };
 ShimBuffer.isBuffer = function (x) { return x instanceof ShimBuffer; };
 
-if (typeof root.Buffer === 'undefined') root.Buffer = ShimBuffer;
+try { root.Buffer = ShimBuffer; } catch (e) { /* csak olvasható */ }
 
 // --- atob / btoa -----------------------------------------------------------
 if (typeof root.atob === 'undefined') {
@@ -170,7 +170,9 @@ if (typeof root.btoa === 'undefined') {
 }
 
 // --- TextDecoder -----------------------------------------------------------
-if (typeof root.TextDecoder === 'undefined') {
+// A futtató saját változata a windows-1250 címkét nem feltétlenül
+// kezeli, ezért a sajátunkat tesszük a helyére, ha írható.
+try {
   root.TextDecoder = function (label) { this.encoding = String(label || 'utf-8').toLowerCase(); };
   root.TextDecoder.prototype.decode = function (input) {
     var bytes;
@@ -181,7 +183,7 @@ if (typeof root.TextDecoder === 'undefined') {
     if (this.encoding.indexOf('1250') >= 0 || this.encoding.indexOf('8859') >= 0) return bytesToCp1250(bytes);
     return bytesToUtf8(bytes);
   };
-}
+} catch (e) { /* csak olvasható, marad a futtató változata */ }
 
 // --- AbortController / AbortSignal ----------------------------------------
 if (typeof root.AbortController === 'undefined') {
@@ -226,6 +228,14 @@ function ShimSearchParams(init) {
     }
   } else if (init instanceof ShimSearchParams) {
     this._pairs = init._pairs.slice();
+  } else if (Array.isArray(init)) {
+    for (var ai = 0; ai < init.length; ai++) {
+      if (init[ai]) this._pairs.push([String(init[ai][0]), String(init[ai][1] == null ? '' : init[ai][1])]);
+    }
+  } else if (typeof init.toString === 'function' && init._params) {
+    // A Nuvio saját URLSearchParams változata: a toString adja vissza
+    // a párokat, az Object.keys csak a belső _params mezőt látná.
+    return new ShimSearchParams(String(init));
   } else if (typeof init === 'object') {
     for (var key in init) {
       if (Object.prototype.hasOwnProperty.call(init, key)) this._pairs.push([key, String(init[key])]);
@@ -257,7 +267,7 @@ ShimSearchParams.prototype.toString = function () {
     return encodeURIComponent(p[0]) + '=' + encodeURIComponent(p[1]);
   }).join('&');
 };
-if (typeof root.URLSearchParams === 'undefined') root.URLSearchParams = ShimSearchParams;
+try { root.URLSearchParams = ShimSearchParams; } catch (e) { /* csak olvasható */ }
 
 // --- URL -------------------------------------------------------------------
 function resolveRelative(rel, base) {
@@ -302,7 +312,7 @@ function ShimURL(input, base) {
   this.searchParams = new ShimSearchParams(this.search);
 }
 ShimURL.prototype.toString = function () { return this.href; };
-if (typeof root.URL === 'undefined') root.URL = ShimURL;
+try { root.URL = ShimURL; } catch (e) { /* csak olvasható */ }
 
 // --- Egyéb ES-pótlások -----------------------------------------------------
 if (!String.prototype.matchAll) {
@@ -362,28 +372,47 @@ if (typeof Promise !== 'undefined' && !Promise.allSettled) {
 }
 
 // --- fetch válasz normalizálása -------------------------------------------
-// A Nuvio futtató fetch-e eltérhet a webes változattól: pótoljuk a
-// headers.get, url és arrayBuffer mezőket, ha hiányoznak.
+// A Nuvio futtató fetch-e eltérhet a webes változattól: a headers csak
+// get() metódust ad (getSetCookie nélkül a süti-tároló üres marad, és
+// a munkamenetet igénylő források nem adnak találatot), az abort jel
+// a szinkron natív hívás alatt nem érvényesül. Pótoljuk a hiányzó
+// részeket, a jelet pedig időkorlát-versennyel helyettesítjük.
 if (typeof root.fetch === 'function' && !root.__magyarFetchWrapped) {
   var nativeFetch = root.fetch;
   root.__magyarFetchWrapped = true;
   root.fetch = function (url, options) {
-    var requestUrl = String(url);
-    var opts = options || {};
-    // Saját AbortController-jelünket a natív fetch elutasíthatja;
-    // ilyenkor kivesszük, és időkorlát-versennyel helyettesítjük.
-    var shimSignal = opts.signal && Array.isArray(opts.signal._listeners) ? opts.signal : null;
-    if (shimSignal) {
-      opts = Object.assign({}, opts);
-      delete opts.signal;
+    var requestUrl = String(url && url.href ? url.href : url);
+    var opts = Object.assign({}, options || {});
+    // Fejlécek sima objektummá: tömb/Headers alakot a natív híd
+    // JSON.stringify-val üres objektummá alakítana.
+    if (opts.headers && typeof opts.headers === 'object') {
+      var plain = {};
+      if (Array.isArray(opts.headers)) {
+        opts.headers.forEach(function (pair) {
+          if (pair) plain[String(pair[0])] = String(pair[1]);
+        });
+        opts.headers = plain;
+      } else if (typeof opts.headers.forEach === 'function' && typeof opts.headers.get === 'function') {
+        opts.headers.forEach(function (value, key) { plain[String(key)] = String(value); });
+        opts.headers = plain;
+      }
     }
-    var result = Promise.resolve(nativeFetch(url, opts));
-    if (shimSignal) {
+    if (opts.body && typeof opts.body === 'object' && typeof opts.body.toString === 'function'
+        && !(typeof ArrayBuffer !== 'undefined' && opts.body instanceof ArrayBuffer)
+        && !(typeof ArrayBuffer !== 'undefined' && ArrayBuffer.isView(opts.body))) {
+      opts.body = String(opts.body);
+    }
+    var signal = opts.signal || null;
+    delete opts.signal;
+    var result = Promise.resolve().then(function () { return nativeFetch(requestUrl, opts); });
+    if (signal) {
       result = Promise.race([
         result,
         new Promise(function (_, reject) {
-          if (shimSignal.aborted) reject(new Error('aborted'));
-          else shimSignal.addEventListener('abort', function () { reject(new Error('aborted')); });
+          if (signal.aborted) reject(new Error('aborted'));
+          else if (typeof signal.addEventListener === 'function') {
+            signal.addEventListener('abort', function () { reject(new Error('aborted')); });
+          }
         }),
       ]);
     }
@@ -393,20 +422,52 @@ if (typeof root.fetch === 'function' && !root.__magyarFetchWrapped) {
         if (!res.url) res.url = requestUrl;
       } catch (e) { /* csak olvasható */ }
       try {
-        if (res.headers && typeof res.headers.get !== 'function') {
-          var rawHeaders = res.headers;
-          res.headers = {
-            get: function (name) {
+        if (typeof res.ok === 'undefined' && typeof res.status === 'number') {
+          res.ok = res.status >= 200 && res.status < 300;
+        }
+      } catch (e) { /* figyelmen kívül */ }
+      try {
+        var rawHeaders = res.headers || {};
+        var headerGet = typeof rawHeaders.get === 'function'
+          ? function (name) { return rawHeaders.get(name); }
+          : function (name) {
               var lower = String(name).toLowerCase();
               for (var k in rawHeaders) {
                 if (String(k).toLowerCase() === lower) return rawHeaders[k];
               }
               return null;
-            },
-          };
-        }
+            };
+        res.headers = {
+          get: headerGet,
+          has: function (name) { return headerGet(name) !== null; },
+          getSetCookie: function () {
+            var value = headerGet('set-cookie');
+            if (!value) return [];
+            if (Array.isArray(value)) return value;
+            // Több süti vesszővel összefűzve érkezik; a lejárati
+            // dátumban lévő vesszőt nem szabad elválasztónak venni.
+            return String(value).split(/,\s*(?=[^;,=]+=[^;,]*)/).filter(Boolean);
+          },
+          forEach: function (fn) {
+            if (typeof rawHeaders.forEach === 'function' && typeof rawHeaders.get === 'function') {
+              rawHeaders.forEach(fn);
+              return;
+            }
+            for (var k2 in rawHeaders) fn(rawHeaders[k2], k2);
+          },
+        };
       } catch (e) { /* figyelmen kívül */ }
       try {
+        if (typeof res.text !== 'function' && typeof res.body === 'string') {
+          var bodyText = res.body;
+          res.text = function () { return Promise.resolve(bodyText); };
+        }
+        if (typeof res.json !== 'function' && typeof res.text === 'function') {
+          var jsonTextFn = res.text.bind(res);
+          res.json = function () {
+            return jsonTextFn().then(function (t) { return t ? JSON.parse(t) : null; });
+          };
+        }
         if (typeof res.arrayBuffer !== 'function' && typeof res.text === 'function') {
           var textFn = res.text.bind(res);
           var cached = null;

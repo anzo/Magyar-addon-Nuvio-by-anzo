@@ -316,7 +316,10 @@
       ShimBuffer.isBuffer = function(x) {
         return x instanceof ShimBuffer;
       };
-      if (typeof root.Buffer === "undefined") root.Buffer = ShimBuffer;
+      try {
+        root.Buffer = ShimBuffer;
+      } catch (e) {
+      }
       if (typeof root.atob === "undefined") {
         root.atob = function(s) {
           return base64ToBytes(s).map(function(b) {
@@ -331,7 +334,7 @@
           return bytesToBase64(bytes);
         };
       }
-      if (typeof root.TextDecoder === "undefined") {
+      try {
         root.TextDecoder = function(label) {
           this.encoding = String(label || "utf-8").toLowerCase();
         };
@@ -344,6 +347,7 @@
           if (this.encoding.indexOf("1250") >= 0 || this.encoding.indexOf("8859") >= 0) return bytesToCp1250(bytes);
           return bytesToUtf8(bytes);
         };
+      } catch (e) {
       }
       if (typeof root.AbortController === "undefined") {
         root.AbortController = function() {
@@ -391,6 +395,12 @@
           }
         } else if (init instanceof ShimSearchParams) {
           this._pairs = init._pairs.slice();
+        } else if (Array.isArray(init)) {
+          for (var ai = 0; ai < init.length; ai++) {
+            if (init[ai]) this._pairs.push([String(init[ai][0]), String(init[ai][1] == null ? "" : init[ai][1])]);
+          }
+        } else if (typeof init.toString === "function" && init._params) {
+          return new ShimSearchParams(String(init));
         } else if (typeof init === "object") {
           for (var key in init) {
             if (Object.prototype.hasOwnProperty.call(init, key)) this._pairs.push([key, String(init[key])]);
@@ -431,7 +441,10 @@
           return encodeURIComponent(p[0]) + "=" + encodeURIComponent(p[1]);
         }).join("&");
       };
-      if (typeof root.URLSearchParams === "undefined") root.URLSearchParams = ShimSearchParams;
+      try {
+        root.URLSearchParams = ShimSearchParams;
+      } catch (e) {
+      }
       function resolveRelative(rel, base) {
         if (rel.indexOf("//") === 0) return base.protocol + rel;
         if (rel.charAt(0) === "/") return base.origin + rel;
@@ -476,7 +489,10 @@
       ShimURL.prototype.toString = function() {
         return this.href;
       };
-      if (typeof root.URL === "undefined") root.URL = ShimURL;
+      try {
+        root.URL = ShimURL;
+      } catch (e) {
+      }
       if (!String.prototype.matchAll) {
         String.prototype.matchAll = function(regex) {
           var re = new RegExp(regex.source, regex.flags.indexOf("g") >= 0 ? regex.flags : regex.flags + "g");
@@ -542,22 +558,40 @@
         nativeFetch = root.fetch;
         root.__magyarFetchWrapped = true;
         root.fetch = function(url, options) {
-          var requestUrl = String(url);
-          var opts = options || {};
-          var shimSignal = opts.signal && Array.isArray(opts.signal._listeners) ? opts.signal : null;
-          if (shimSignal) {
-            opts = Object.assign({}, opts);
-            delete opts.signal;
+          var requestUrl = String(url && url.href ? url.href : url);
+          var opts = Object.assign({}, options || {});
+          if (opts.headers && typeof opts.headers === "object") {
+            var plain = {};
+            if (Array.isArray(opts.headers)) {
+              opts.headers.forEach(function(pair) {
+                if (pair) plain[String(pair[0])] = String(pair[1]);
+              });
+              opts.headers = plain;
+            } else if (typeof opts.headers.forEach === "function" && typeof opts.headers.get === "function") {
+              opts.headers.forEach(function(value, key) {
+                plain[String(key)] = String(value);
+              });
+              opts.headers = plain;
+            }
           }
-          var result = Promise.resolve(nativeFetch(url, opts));
-          if (shimSignal) {
+          if (opts.body && typeof opts.body === "object" && typeof opts.body.toString === "function" && !(typeof ArrayBuffer !== "undefined" && opts.body instanceof ArrayBuffer) && !(typeof ArrayBuffer !== "undefined" && ArrayBuffer.isView(opts.body))) {
+            opts.body = String(opts.body);
+          }
+          var signal = opts.signal || null;
+          delete opts.signal;
+          var result = Promise.resolve().then(function() {
+            return nativeFetch(requestUrl, opts);
+          });
+          if (signal) {
             result = Promise.race([
               result,
               new Promise(function(_, reject) {
-                if (shimSignal.aborted) reject(new Error("aborted"));
-                else shimSignal.addEventListener("abort", function() {
-                  reject(new Error("aborted"));
-                });
+                if (signal.aborted) reject(new Error("aborted"));
+                else if (typeof signal.addEventListener === "function") {
+                  signal.addEventListener("abort", function() {
+                    reject(new Error("aborted"));
+                  });
+                }
               })
             ]);
           }
@@ -568,21 +602,58 @@
             } catch (e) {
             }
             try {
-              if (res.headers && typeof res.headers.get !== "function") {
-                var rawHeaders = res.headers;
-                res.headers = {
-                  get: function(name) {
-                    var lower = String(name).toLowerCase();
-                    for (var k in rawHeaders) {
-                      if (String(k).toLowerCase() === lower) return rawHeaders[k];
-                    }
-                    return null;
-                  }
-                };
+              if (typeof res.ok === "undefined" && typeof res.status === "number") {
+                res.ok = res.status >= 200 && res.status < 300;
               }
             } catch (e) {
             }
             try {
+              var rawHeaders = res.headers || {};
+              var headerGet = typeof rawHeaders.get === "function" ? function(name) {
+                return rawHeaders.get(name);
+              } : function(name) {
+                var lower = String(name).toLowerCase();
+                for (var k in rawHeaders) {
+                  if (String(k).toLowerCase() === lower) return rawHeaders[k];
+                }
+                return null;
+              };
+              res.headers = {
+                get: headerGet,
+                has: function(name) {
+                  return headerGet(name) !== null;
+                },
+                getSetCookie: function() {
+                  var value = headerGet("set-cookie");
+                  if (!value) return [];
+                  if (Array.isArray(value)) return value;
+                  return String(value).split(/,\s*(?=[^;,=]+=[^;,]*)/).filter(Boolean);
+                },
+                forEach: function(fn) {
+                  if (typeof rawHeaders.forEach === "function" && typeof rawHeaders.get === "function") {
+                    rawHeaders.forEach(fn);
+                    return;
+                  }
+                  for (var k2 in rawHeaders) fn(rawHeaders[k2], k2);
+                }
+              };
+            } catch (e) {
+            }
+            try {
+              if (typeof res.text !== "function" && typeof res.body === "string") {
+                var bodyText = res.body;
+                res.text = function() {
+                  return Promise.resolve(bodyText);
+                };
+              }
+              if (typeof res.json !== "function" && typeof res.text === "function") {
+                var jsonTextFn = res.text.bind(res);
+                res.json = function() {
+                  return jsonTextFn().then(function(t) {
+                    return t ? JSON.parse(t) : null;
+                  });
+                };
+              }
               if (typeof res.arrayBuffer !== "function" && typeof res.text === "function") {
                 var textFn = res.text.bind(res);
                 var cached = null;
@@ -680,14 +751,14 @@
           const prop = mediaType === "tv" ? "P4983" : "P4947";
           const search = yield fetchJson(
             "https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=" + encodeURIComponent(`haswbstatement:${prop}=${tmdbId}`),
-            8e3,
+            5e3,
             "MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)"
           );
           const hit = search && search.query && search.query.search && search.query.search[0];
           if (!hit || !hit.title) return null;
           const data = yield fetchJson(
             "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels|aliases|claims&languages=hu|en&ids=" + encodeURIComponent(hit.title),
-            8e3,
+            5e3,
             "MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)"
           );
           const entity = data && data.entities && data.entities[hit.title];
@@ -733,11 +804,36 @@
           };
         });
       }
-      function resolveMeta(tmdbId, mediaType, season, episode) {
+      function normalizeArgs(tmdbId, mediaType, season, episode) {
+        const id = String(tmdbId == null ? "" : tmdbId).replace(/^tmdb:/i, "").trim();
+        const type = /^(tv|series|show)$/i.test(String(mediaType || "")) ? "tv" : "movie";
+        const s = season == null || season === "" ? null : parseInt(season, 10);
+        const e = episode == null || episode === "" ? null : parseInt(episode, 10);
+        return {
+          tmdbId: id,
+          mediaType: type,
+          season: Number.isFinite(s) ? s : null,
+          episode: Number.isFinite(e) ? e : null
+        };
+      }
+      function tmdbApiKey() {
+        const own = String(settings().tmdbApiKey || "").trim();
+        if (own) return own;
+        try {
+          if (typeof globalThis !== "undefined" && globalThis.TMDB_API_KEY) {
+            return String(globalThis.TMDB_API_KEY).trim();
+          }
+        } catch (e) {
+        }
+        return "";
+      }
+      function resolveMeta(rawTmdbId, rawMediaType, rawSeason, rawEpisode) {
         return __async(this, null, function* () {
+          const { tmdbId, mediaType, season, episode } = normalizeArgs(rawTmdbId, rawMediaType, rawSeason, rawEpisode);
+          if (!tmdbId) return null;
           const key = `${mediaType}:${tmdbId}:${season || ""}:${episode || ""}`;
           if (metaCache[key]) return metaCache[key];
-          const apiKey = String(settings().tmdbApiKey || "").trim();
+          const apiKey = tmdbApiKey();
           let meta = null;
           if (apiKey) meta = yield metaFromTmdb(tmdbId, mediaType, season, episode, apiKey);
           if (!meta || !meta.hungarianTitle) {
@@ -883,18 +979,56 @@
           }
         });
       }
+      var PRIORITY = [
+        "videa",
+        "filmezek",
+        "mozikatalogus",
+        "filmvilag2",
+        "sorozatoknet",
+        "cinenuovo",
+        "indavideo",
+        "onlinefilmekingyen",
+        "filmi",
+        "videakid",
+        "jobbmintatv",
+        "sorozatcc",
+        "hdmozi",
+        "filmeksorozatok",
+        "mediaklikk",
+        "mesefilm",
+        "onlinefilmek"
+      ];
+      var TOTAL_BUDGET_MS = 2e4;
+      var ENOUGH_STREAMS = 12;
+      var ENOUGH_AFTER_MS = 1e4;
+      var ENOUGH_STREAMS_LATE = 2;
       function makeProvider2(selected) {
         const sourceDomains = {};
         for (const s of selected) sourceDomains[s.name] = s.domain;
         function getStreams(tmdbId, mediaType, season, episode) {
           return __async(this, null, function* () {
             try {
+              const startedAt = Date.now();
               const meta = yield resolveMeta(tmdbId, mediaType, season, episode);
               if (!meta || !meta.hungarianTitle) return [];
               const cfg = settings();
-              const active = selected.filter((s) => cfg[`src_${s.id}`] !== false);
-              const jobs = active.map((s) => runSource(s, meta));
-              const all = (yield Promise.all(jobs)).flat();
+              const priority = meta.type === "series" ? ["sorozatoknet", ...PRIORITY.filter((id) => id !== "sorozatoknet")] : PRIORITY;
+              const active = selected.filter((s) => cfg[`src_${s.id}`] !== false).sort((a, b) => {
+                const pa = priority.indexOf(a.id);
+                const pb = priority.indexOf(b.id);
+                return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
+              });
+              const all = [];
+              for (const source of active) {
+                const elapsed = Date.now() - startedAt;
+                if (all.length >= ENOUGH_STREAMS) break;
+                if (elapsed >= TOTAL_BUDGET_MS) break;
+                if (all.length >= ENOUGH_STREAMS_LATE && elapsed >= ENOUGH_AFTER_MS) break;
+                const remaining = TOTAL_BUDGET_MS - elapsed;
+                const capped = __spreadProps(__spreadValues({}, source), { timeout: Math.min(source.timeout || 1e4, remaining) });
+                const found = yield runSource(capped, meta);
+                for (const stream of found) all.push(stream);
+              }
               const seen = /* @__PURE__ */ new Set();
               const deduped = all.filter((x) => {
                 if (seen.has(x.url)) return false;
@@ -1342,7 +1476,9 @@
         }
         return indexCache.promise;
       }
-      loadIndex();
+      if (typeof process !== "undefined" && process.versions && process.versions.node) {
+        loadIndex();
+      }
       var channelCache = /* @__PURE__ */ new Map();
       function channelPage(url) {
         return __async(this, null, function* () {

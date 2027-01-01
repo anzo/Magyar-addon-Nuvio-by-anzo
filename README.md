@@ -49,9 +49,9 @@ kikapcsolható. A két repositoryt ne add hozzá egyszerre, mert a
 találatok duplázódnak: vagy az összesítettet használd, vagy az
 egyedieket.
 
-A magyar címeket a bővítmény kulcs nélkül is megtalálja (Wikidata
-alapján). Ha pontosabb címegyezést szeretnél, a provider
-beállításaiban megadhatod a saját TMDB API kulcsodat
+A magyar címeket a bővítmény a Nuvio által átadott TMDB kulccsal
+keresi; ha az nem érhető el, Wikidata alapján is megtalálja őket.
+Saját TMDB API kulcsot is megadhatsz a provider beállításaiban
 (https://www.themoviedb.org/settings/api); a kulcs csak a
 készülékeden tárolódik.
 
@@ -186,6 +186,26 @@ hibakezelés, valamint mind a 17 forrásmodul a forrásoldalak nyilvános
 szerkezete alapján készült.
 
 ## Változások
+
+### Bővítmény 1.0.4
+
+- Javítás azoknak, akiknél a bővítmény nem adott forrást, a teszt
+  „Nincs találat” vagy `about:error` hibát mutatott. Okok: a
+  magyar cím feloldása nem használta a Nuvio futtatója által
+  átadott TMDB kulcsot, ezért a lassabb Wikidata-út futott; a
+  17 forrás a QuickJS szinkron fetch-e miatt valójában egymás
+  után futott, és lassú készüléken túlléphette a Nuvio
+  időkorlátját; a Sorozatok.net indexe betöltéskor is letöltődött;
+  a futtató `URLSearchParams` változata másoláskor hibás
+  kérés-testet adott, és a sütik (`getSetCookie`) nem jutottak el
+  a munkamenetet igénylő forrásokhoz.
+- A források most megbízhatósági sorrendben futnak (sorozatnál a
+  Sorozatok.net elöl), elég találatnál vagy 20 másodperc után
+  részleges eredménnyel tér vissza a bővítmény, ahelyett hogy a
+  leglassabb forrásra várna.
+- Frissítéshez a Bővítményeknél frissítsd a repositoryt; ha a
+  verzió nem vált 1.0.4-re, töröld és add hozzá újra ugyanazt a
+  címet, majd kapcsold be a providert.
 
 ### 0.5.1 / Bővítmény 1.0.3
 

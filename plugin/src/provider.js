@@ -31,6 +31,25 @@ async function runSource(source, meta) {
   }
 }
 
+// A Nuvio QuickJS futtatójában a fetch natív hívása szinkron blokkolja
+// a JS szálat, ezért a 17 forrás „párhuzamos” indítása valójában
+// egymás után fut, és lassú készüléken/hálózaton túllépheti a Nuvio
+// időkorlátját: ilyenkor a felhasználó üres találatot vagy hibát lát,
+// pedig a gyors források már adtak volna eredményt. Ezért a források
+// megbízhatósági sorrendben, egymás után futnak, és elég találatnál
+// vagy az időkeret végén részleges eredménnyel térünk vissza, ahelyett
+// hogy a leglassabb forrásra várnánk.
+const PRIORITY = [
+  'videa', 'filmezek', 'mozikatalogus', 'filmvilag2', 'sorozatoknet',
+  'cinenuovo', 'indavideo', 'onlinefilmekingyen', 'filmi',
+  'videakid', 'jobbmintatv', 'sorozatcc', 'hdmozi',
+  'filmeksorozatok', 'mediaklikk', 'mesefilm', 'onlinefilmek',
+];
+const TOTAL_BUDGET_MS = 20000;
+const ENOUGH_STREAMS = 12;
+const ENOUGH_AFTER_MS = 10000;
+const ENOUGH_STREAMS_LATE = 2;
+
 // selected: [{ id, name, domain, timeout, fn }]
 function makeProvider(selected) {
   const sourceDomains = {};
@@ -38,13 +57,33 @@ function makeProvider(selected) {
 
   async function getStreams(tmdbId, mediaType, season, episode) {
     try {
+      const startedAt = Date.now();
       const meta = await resolveMeta(tmdbId, mediaType, season, episode);
       if (!meta || !meta.hungarianTitle) return [];
 
       const cfg = settings();
-      const active = selected.filter((s) => cfg[`src_${s.id}`] !== false);
-      const jobs = active.map((s) => runSource(s, meta));
-      const all = (await Promise.all(jobs)).flat();
+      const priority = meta.type === 'series'
+        ? ['sorozatoknet', ...PRIORITY.filter((id) => id !== 'sorozatoknet')]
+        : PRIORITY;
+      const active = selected
+        .filter((s) => cfg[`src_${s.id}`] !== false)
+        .sort((a, b) => {
+          const pa = priority.indexOf(a.id);
+          const pb = priority.indexOf(b.id);
+          return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
+        });
+
+      const all = [];
+      for (const source of active) {
+        const elapsed = Date.now() - startedAt;
+        if (all.length >= ENOUGH_STREAMS) break;
+        if (elapsed >= TOTAL_BUDGET_MS) break;
+        if (all.length >= ENOUGH_STREAMS_LATE && elapsed >= ENOUGH_AFTER_MS) break;
+        const remaining = TOTAL_BUDGET_MS - elapsed;
+        const capped = { ...source, timeout: Math.min(source.timeout || 10000, remaining) };
+        const found = await runSource(capped, meta);
+        for (const stream of found) all.push(stream);
+      }
 
       const seen = new Set();
       const deduped = all.filter((x) => {
