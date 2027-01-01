@@ -696,7 +696,7 @@
       function fetchJson(url, timeoutMs, userAgent) {
         return __async(this, null, function* () {
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), timeoutMs || 6e3);
+          const timer = setTimeout(() => ctrl.abort(), timeoutMs || 3e3);
           try {
             const res = yield fetch(url, {
               headers: { "User-Agent": userAgent || UA, Accept: "application/json,*/*" },
@@ -718,7 +718,7 @@
           const kind = mediaType === "tv" ? "tv" : "movie";
           const item = yield fetchJson(
             `https://api.themoviedb.org/3/${kind}/${encodeURIComponent(tmdbId)}?api_key=${encodeURIComponent(apiKey)}&language=hu-HU&append_to_response=external_ids`,
-            6e3
+            3e3
           );
           if (!item || !item.title && !item.name) return null;
           const hu = item.title || item.name || null;
@@ -751,14 +751,14 @@
           const prop = mediaType === "tv" ? "P4983" : "P4947";
           const search = yield fetchJson(
             "https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=" + encodeURIComponent(`haswbstatement:${prop}=${tmdbId}`),
-            5e3,
+            3e3,
             "MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)"
           );
           const hit = search && search.query && search.query.search && search.query.search[0];
           if (!hit || !hit.title) return null;
           const data = yield fetchJson(
             "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels|aliases|claims&languages=hu|en&ids=" + encodeURIComponent(hit.title),
-            5e3,
+            3e3,
             "MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)"
           );
           const entity = data && data.entities && data.entities[hit.title];
@@ -780,9 +780,9 @@
           let year = dateValue && dateValue.time ? String(dateValue.time).replace(/^\+/, "").slice(0, 4) : null;
           const imdbId = claimValue(entity.claims, "P345") || null;
           let runtime = null;
-          if (imdbId && (!en || !year || !runtime)) {
+          if (imdbId && (!en || !year)) {
             const type = mediaType === "tv" ? "series" : "movie";
-            const cm = yield fetchJson(`https://v3-cinemeta.strem.io/meta/${type}/${imdbId}.json`, 6e3);
+            const cm = yield fetchJson(`https://v3-cinemeta.strem.io/meta/${type}/${imdbId}.json`, 3e3);
             const m = cm && cm.meta;
             if (m) {
               en = en || m.name || null;
@@ -998,9 +998,11 @@
         "mesefilm",
         "onlinefilmek"
       ];
-      var TOTAL_BUDGET_MS = 2e4;
-      var ENOUGH_STREAMS = 12;
-      var ENOUGH_AFTER_MS = 1e4;
+      var TOTAL_BUDGET_MS = 13e3;
+      var SOURCE_CAP_MS = 6e3;
+      var FIRST_TIER_COUNT = 7;
+      var ENOUGH_STREAMS = 8;
+      var ENOUGH_AFTER_MS = 6e3;
       var ENOUGH_STREAMS_LATE = 2;
       function makeProvider2(selected) {
         const sourceDomains = {};
@@ -1019,13 +1021,18 @@
                 return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
               });
               const all = [];
-              for (const source of active) {
+              for (let i = 0; i < active.length; i++) {
+                const source = active[i];
                 const elapsed = Date.now() - startedAt;
                 if (all.length >= ENOUGH_STREAMS) break;
                 if (elapsed >= TOTAL_BUDGET_MS) break;
                 if (all.length >= ENOUGH_STREAMS_LATE && elapsed >= ENOUGH_AFTER_MS) break;
+                if (all.length >= 1 && elapsed >= 8e3) break;
+                if (i >= FIRST_TIER_COUNT && all.length > 0) break;
                 const remaining = TOTAL_BUDGET_MS - elapsed;
-                const capped = __spreadProps(__spreadValues({}, source), { timeout: Math.min(source.timeout || 1e4, remaining) });
+                const capped = __spreadProps(__spreadValues({}, source), {
+                  timeout: Math.min(source.timeout || SOURCE_CAP_MS, SOURCE_CAP_MS, remaining)
+                });
                 const found = yield runSource(capped, meta);
                 for (const stream of found) all.push(stream);
               }
@@ -6233,23 +6240,23 @@ ${host}` : first
       "use strict";
       var { makeWpScraper } = require_wp_embed();
       var SOURCES2 = [
-        { id: "filmezek", name: "Filmezek", domain: "filmezek.com", timeout: 9e3, fn: require_filmezek().scrapeFilmezek },
-        { id: "jobbmintatv", name: "JobbMintATV", domain: "jobbmintatv.pro", timeout: 14e3, fn: require_jobbmintatv().scrapeJobbMintATV },
-        { id: "hdmozi", name: "HDMozi", domain: "hdmozi.hu", timeout: 9e3, fn: require_hdmozi().scrapeHDMozi },
-        { id: "videa", name: "Videa", domain: "videa.hu", timeout: 9e3, fn: require_videa().scrapeVidea },
-        { id: "indavideo", name: "Indavideo", domain: "indavideo.hu", timeout: 9e3, fn: require_indavideo().scrapeIndavideo },
-        { id: "filmvilag2", name: "Filmvil\xE1g2", domain: "onlinefilmvilag2.eu", timeout: 9e3, fn: require_filmvilag().scrapeFilmvilag },
-        { id: "mediaklikk", name: "M\xE9diaKlikk", domain: "mediaklikk.hu", timeout: 9e3, fn: require_mediaklikk().scrapeMediaKlikk },
-        { id: "onlinefilmek", name: "OnlineFilmek", domain: "filmpont.hu", timeout: 13e3, fn: require_onlinefilmek().scrapeOnlineFilmek },
-        { id: "mesefilm", name: "MeseFilm", domain: "mese-film.hu", timeout: 9e3, fn: require_mesefilm().scrapeMeseFilm },
-        { id: "videakid", name: "Videakid", domain: "videakid.hu", timeout: 9e3, fn: require_videakid().scrapeVideakid },
-        { id: "cinenuovo", name: "CineNuovo", domain: "cinenuovo.hu", timeout: 15e3, fn: makeWpScraper({ base: "https://www.cinenuovo.hu", name: "CineNuovo", sourceId: "cinenuovo" }) },
-        { id: "filmeksorozatok", name: "FilmekSorozatok", domain: "filmeksorozatok.hu", timeout: 15e3, fn: makeWpScraper({ base: "https://filmeksorozatok.hu", name: "FilmekSorozatok", sourceId: "filmeksorozatok" }) },
-        { id: "sorozatoknet", name: "Sorozatok.net", domain: "sorozatok.net", timeout: 9e3, fn: require_sorozatok_net().scrapeSorozatokNet },
-        { id: "mozikatalogus", name: "Mozikatal\xF3gus", domain: "mozikatalogus.hu", timeout: 13e3, fn: require_mozikatalogus().scrapeMozikatalogus },
-        { id: "filmi", name: "Filmi.hu", domain: "filmi.hu", timeout: 11e3, fn: require_filmi().scrapeFilmi },
-        { id: "onlinefilmekingyen", name: "OnlineFilmekIngyen", domain: "onlinefilmekingyen1.com", timeout: 15e3, fn: require_onlinefilmekingyen().scrapeOnlineFilmekIngyen },
-        { id: "sorozatcc", name: "Sorozat.cc", domain: "sorozat.cc", timeout: 15e3, fn: require_sorozatcc().scrapeSorozatCc }
+        { id: "filmezek", name: "Filmezek", domain: "filmezek.com", timeout: 6e3, fn: require_filmezek().scrapeFilmezek },
+        { id: "jobbmintatv", name: "JobbMintATV", domain: "jobbmintatv.pro", timeout: 6e3, fn: require_jobbmintatv().scrapeJobbMintATV },
+        { id: "hdmozi", name: "HDMozi", domain: "hdmozi.hu", timeout: 6e3, fn: require_hdmozi().scrapeHDMozi },
+        { id: "videa", name: "Videa", domain: "videa.hu", timeout: 6e3, fn: require_videa().scrapeVidea },
+        { id: "indavideo", name: "Indavideo", domain: "indavideo.hu", timeout: 6e3, fn: require_indavideo().scrapeIndavideo },
+        { id: "filmvilag2", name: "Filmvil\xE1g2", domain: "onlinefilmvilag2.eu", timeout: 6e3, fn: require_filmvilag().scrapeFilmvilag },
+        { id: "mediaklikk", name: "M\xE9diaKlikk", domain: "mediaklikk.hu", timeout: 6e3, fn: require_mediaklikk().scrapeMediaKlikk },
+        { id: "onlinefilmek", name: "OnlineFilmek", domain: "filmpont.hu", timeout: 6e3, fn: require_onlinefilmek().scrapeOnlineFilmek },
+        { id: "mesefilm", name: "MeseFilm", domain: "mese-film.hu", timeout: 6e3, fn: require_mesefilm().scrapeMeseFilm },
+        { id: "videakid", name: "Videakid", domain: "videakid.hu", timeout: 6e3, fn: require_videakid().scrapeVideakid },
+        { id: "cinenuovo", name: "CineNuovo", domain: "cinenuovo.hu", timeout: 6e3, fn: makeWpScraper({ base: "https://www.cinenuovo.hu", name: "CineNuovo", sourceId: "cinenuovo" }) },
+        { id: "filmeksorozatok", name: "FilmekSorozatok", domain: "filmeksorozatok.hu", timeout: 6e3, fn: makeWpScraper({ base: "https://filmeksorozatok.hu", name: "FilmekSorozatok", sourceId: "filmeksorozatok" }) },
+        { id: "sorozatoknet", name: "Sorozatok.net", domain: "sorozatok.net", timeout: 6e3, fn: require_sorozatok_net().scrapeSorozatokNet },
+        { id: "mozikatalogus", name: "Mozikatal\xF3gus", domain: "mozikatalogus.hu", timeout: 6e3, fn: require_mozikatalogus().scrapeMozikatalogus },
+        { id: "filmi", name: "Filmi.hu", domain: "filmi.hu", timeout: 6e3, fn: require_filmi().scrapeFilmi },
+        { id: "onlinefilmekingyen", name: "OnlineFilmekIngyen", domain: "onlinefilmekingyen1.com", timeout: 6e3, fn: require_onlinefilmekingyen().scrapeOnlineFilmekIngyen },
+        { id: "sorozatcc", name: "Sorozat.cc", domain: "sorozat.cc", timeout: 6e3, fn: require_sorozatcc().scrapeSorozatCc }
       ];
       module.exports = { SOURCES: SOURCES2 };
     }

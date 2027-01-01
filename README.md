@@ -187,6 +187,18 @@ szerkezete alapján készült.
 
 ## Változások
 
+### Bővítmény 1.0.5
+
+- TV-s javítás: mobilon/PC-n működött, Android TV-n nem adott
+  forrást. A keresési keret 20 másodpercről 13-ra csökkent,
+  forrásonként legfeljebb 6 másodperc, a metaadat-kérések
+  3 másodpercesek. Első körben csak a 7 legmegbízhatóbb forrás
+  fut; ha azok adtak találatot, a bővítmény nem vár a többi
+  10-re, így lassú TV-n is belefér a Nuvio időkorlátjába.
+- Frissítéshez a Bővítményeknél frissítsd a repositoryt; ha a
+  verzió nem vált 1.0.5-re, töröld és add hozzá újra ugyanazt a
+  címet, majd kapcsold be a providert.
+
 ### Bővítmény 1.0.4
 
 - Javítás azoknak, akiknél a bővítmény nem adott forrást, a teszt

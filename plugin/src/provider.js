@@ -45,9 +45,18 @@ const PRIORITY = [
   'videakid', 'jobbmintatv', 'sorozatcc', 'hdmozi',
   'filmeksorozatok', 'mediaklikk', 'mesefilm', 'onlinefilmek',
 ];
-const TOTAL_BUDGET_MS = 20000;
-const ENOUGH_STREAMS = 12;
-const ENOUGH_AFTER_MS = 10000;
+// TV-n a keresés lassabb (gyengébb processzor, lassabb hálózat),
+// és a szinkron fetch miatt egyetlen lassú forrás is túllépheti a
+// Nuvio időkorlátját, miközben mobilon/PC-n ugyanez belefér.
+// Ezért szűk a keret: összesen 13 másodperc, forrásonként legfeljebb
+// 6 másodperc, és az első körben csak a 7 legmegbízhatóbb forrás
+// fut. Ha azok adtak találatot, nem várunk a többi 10-re; a
+// maradék csak akkor fut, ha az első kör üres volt.
+const TOTAL_BUDGET_MS = 13000;
+const SOURCE_CAP_MS = 6000;
+const FIRST_TIER_COUNT = 7;
+const ENOUGH_STREAMS = 8;
+const ENOUGH_AFTER_MS = 6000;
 const ENOUGH_STREAMS_LATE = 2;
 
 // selected: [{ id, name, domain, timeout, fn }]
@@ -74,13 +83,22 @@ function makeProvider(selected) {
         });
 
       const all = [];
-      for (const source of active) {
+      for (let i = 0; i < active.length; i++) {
+        const source = active[i];
         const elapsed = Date.now() - startedAt;
         if (all.length >= ENOUGH_STREAMS) break;
         if (elapsed >= TOTAL_BUDGET_MS) break;
         if (all.length >= ENOUGH_STREAMS_LATE && elapsed >= ENOUGH_AFTER_MS) break;
+        if (all.length >= 1 && elapsed >= 8000) break;
+        // Első kör vége: ha a megbízható források adtak találatot,
+        // nem futtatjuk a maradékot, így TV-n is beleférünk a
+        // Nuvio időkorlátjába.
+        if (i >= FIRST_TIER_COUNT && all.length > 0) break;
         const remaining = TOTAL_BUDGET_MS - elapsed;
-        const capped = { ...source, timeout: Math.min(source.timeout || 10000, remaining) };
+        const capped = {
+          ...source,
+          timeout: Math.min(source.timeout || SOURCE_CAP_MS, SOURCE_CAP_MS, remaining),
+        };
         const found = await runSource(capped, meta);
         for (const stream of found) all.push(stream);
       }

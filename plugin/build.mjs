@@ -22,26 +22,26 @@ const providersDir = join(here, 'providers');
 
 const SOURCES = [
   // [id, név, domain, időkorlát ms, függvény-kifejezés az entry fájlhoz]
-  ['filmezek', 'Filmezek', 'filmezek.com', 9000, "require('../../src/scrapers/filmezek').scrapeFilmezek"],
-  ['jobbmintatv', 'JobbMintATV', 'jobbmintatv.pro', 14000, "require('../../src/scrapers/jobbmintatv').scrapeJobbMintATV"],
-  ['hdmozi', 'HDMozi', 'hdmozi.hu', 9000, "require('../../src/scrapers/hdmozi').scrapeHDMozi"],
-  ['videa', 'Videa', 'videa.hu', 9000, "require('../../src/scrapers/videa').scrapeVidea"],
-  ['indavideo', 'Indavideo', 'indavideo.hu', 9000, "require('../../src/scrapers/indavideo').scrapeIndavideo"],
-  ['filmvilag2', 'Filmvilág2', 'onlinefilmvilag2.eu', 9000, "require('../../src/scrapers/filmvilag').scrapeFilmvilag"],
-  ['mediaklikk', 'MédiaKlikk', 'mediaklikk.hu', 9000, "require('../../src/scrapers/mediaklikk').scrapeMediaKlikk"],
-  ['onlinefilmek', 'OnlineFilmek', 'filmpont.hu', 13000, "require('../../src/scrapers/onlinefilmek').scrapeOnlineFilmek"],
-  ['mesefilm', 'MeseFilm', 'mese-film.hu', 9000, "require('../../src/scrapers/mesefilm').scrapeMeseFilm"],
-  ['videakid', 'Videakid', 'videakid.hu', 9000, "require('../../src/scrapers/videakid').scrapeVideakid"],
-  ['cinenuovo', 'CineNuovo', 'cinenuovo.hu', 15000, "require('../../src/scrapers/wp_embed').makeWpScraper({ base: 'https://www.cinenuovo.hu', name: 'CineNuovo', sourceId: 'cinenuovo' })"],
-  ['filmeksorozatok', 'FilmekSorozatok', 'filmeksorozatok.hu', 15000, "require('../../src/scrapers/wp_embed').makeWpScraper({ base: 'https://filmeksorozatok.hu', name: 'FilmekSorozatok', sourceId: 'filmeksorozatok' })"],
-  ['sorozatoknet', 'Sorozatok.net', 'sorozatok.net', 9000, "require('../../src/scrapers/sorozatok_net').scrapeSorozatokNet"],
-  ['mozikatalogus', 'Mozikatalógus', 'mozikatalogus.hu', 13000, "require('../../src/scrapers/mozikatalogus').scrapeMozikatalogus"],
-  ['filmi', 'Filmi.hu', 'filmi.hu', 11000, "require('../../src/scrapers/filmi').scrapeFilmi"],
-  ['onlinefilmekingyen', 'OnlineFilmekIngyen', 'onlinefilmekingyen1.com', 15000, "require('../../src/scrapers/onlinefilmekingyen').scrapeOnlineFilmekIngyen"],
-  ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 15000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
+  ['filmezek', 'Filmezek', 'filmezek.com', 6000, "require('../../src/scrapers/filmezek').scrapeFilmezek"],
+  ['jobbmintatv', 'JobbMintATV', 'jobbmintatv.pro', 6000, "require('../../src/scrapers/jobbmintatv').scrapeJobbMintATV"],
+  ['hdmozi', 'HDMozi', 'hdmozi.hu', 6000, "require('../../src/scrapers/hdmozi').scrapeHDMozi"],
+  ['videa', 'Videa', 'videa.hu', 6000, "require('../../src/scrapers/videa').scrapeVidea"],
+  ['indavideo', 'Indavideo', 'indavideo.hu', 6000, "require('../../src/scrapers/indavideo').scrapeIndavideo"],
+  ['filmvilag2', 'Filmvilág2', 'onlinefilmvilag2.eu', 6000, "require('../../src/scrapers/filmvilag').scrapeFilmvilag"],
+  ['mediaklikk', 'MédiaKlikk', 'mediaklikk.hu', 6000, "require('../../src/scrapers/mediaklikk').scrapeMediaKlikk"],
+  ['onlinefilmek', 'OnlineFilmek', 'filmpont.hu', 6000, "require('../../src/scrapers/onlinefilmek').scrapeOnlineFilmek"],
+  ['mesefilm', 'MeseFilm', 'mese-film.hu', 6000, "require('../../src/scrapers/mesefilm').scrapeMeseFilm"],
+  ['videakid', 'Videakid', 'videakid.hu', 6000, "require('../../src/scrapers/videakid').scrapeVideakid"],
+  ['cinenuovo', 'CineNuovo', 'cinenuovo.hu', 6000, "require('../../src/scrapers/wp_embed').makeWpScraper({ base: 'https://www.cinenuovo.hu', name: 'CineNuovo', sourceId: 'cinenuovo' })"],
+  ['filmeksorozatok', 'FilmekSorozatok', 'filmeksorozatok.hu', 6000, "require('../../src/scrapers/wp_embed').makeWpScraper({ base: 'https://filmeksorozatok.hu', name: 'FilmekSorozatok', sourceId: 'filmeksorozatok' })"],
+  ['sorozatoknet', 'Sorozatok.net', 'sorozatok.net', 6000, "require('../../src/scrapers/sorozatok_net').scrapeSorozatokNet"],
+  ['mozikatalogus', 'Mozikatalógus', 'mozikatalogus.hu', 6000, "require('../../src/scrapers/mozikatalogus').scrapeMozikatalogus"],
+  ['filmi', 'Filmi.hu', 'filmi.hu', 6000, "require('../../src/scrapers/filmi').scrapeFilmi"],
+  ['onlinefilmekingyen', 'OnlineFilmekIngyen', 'onlinefilmekingyen1.com', 6000, "require('../../src/scrapers/onlinefilmekingyen').scrapeOnlineFilmekIngyen"],
+  ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 6000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
 ];
 
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 const LOGO = 'https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/logo.svg';
 
 function allEntrySource() {

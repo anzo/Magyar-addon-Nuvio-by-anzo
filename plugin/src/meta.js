@@ -27,7 +27,7 @@ function settings() {
 
 async function fetchJson(url, timeoutMs, userAgent) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 6000);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs || 3000);
   try {
     const res = await fetch(url, {
       headers: { 'User-Agent': userAgent || UA, Accept: 'application/json,*/*' },
@@ -49,7 +49,7 @@ async function metaFromTmdb(tmdbId, mediaType, season, episode, apiKey) {
   const kind = mediaType === 'tv' ? 'tv' : 'movie';
   const item = await fetchJson(
     `https://api.themoviedb.org/3/${kind}/${encodeURIComponent(tmdbId)}?api_key=${encodeURIComponent(apiKey)}&language=hu-HU&append_to_response=external_ids`,
-    6000
+    3000
   );
   if (!item || (!item.title && !item.name)) return null;
   const hu = item.title || item.name || null;
@@ -84,7 +84,7 @@ async function metaFromWikidata(tmdbId, mediaType, season, episode) {
   const search = await fetchJson(
     'https://www.wikidata.org/w/api.php?action=query&list=search&format=json&srsearch=' +
       encodeURIComponent(`haswbstatement:${prop}=${tmdbId}`),
-    5000,
+    3000,
     'MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)'
   );
   const hit = search && search.query && search.query.search && search.query.search[0];
@@ -93,7 +93,7 @@ async function metaFromWikidata(tmdbId, mediaType, season, episode) {
   const data = await fetchJson(
     'https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&props=labels|aliases|claims&languages=hu|en&ids=' +
       encodeURIComponent(hit.title),
-    5000,
+    3000,
     'MagyarAddonPlugin/1.0 (Nuvio plugin meta lookup)'
   );
   const entity = data && data.entities && data.entities[hit.title];
@@ -120,9 +120,9 @@ async function metaFromWikidata(tmdbId, mediaType, season, episode) {
   let runtime = null;
 
   // Angol cím / évszám / hossz kiegészítése Cinemetáról, ha van IMDb id
-  if (imdbId && (!en || !year || !runtime)) {
+  if (imdbId && (!en || !year)) {
     const type = mediaType === 'tv' ? 'series' : 'movie';
-    const cm = await fetchJson(`https://v3-cinemeta.strem.io/meta/${type}/${imdbId}.json`, 6000);
+    const cm = await fetchJson(`https://v3-cinemeta.strem.io/meta/${type}/${imdbId}.json`, 3000);
     const m = cm && cm.meta;
     if (m) {
       en = en || m.name || null;
