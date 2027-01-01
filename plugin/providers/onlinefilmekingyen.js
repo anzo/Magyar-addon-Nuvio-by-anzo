@@ -53,6 +53,24 @@
     "plugin/src/shims.js"(exports, module) {
       "use strict";
       var root = typeof globalThis !== "undefined" ? globalThis : exports;
+      if (typeof root.setTimeout !== "function") {
+        root.setTimeout = function() {
+          return 0;
+        };
+      }
+      if (typeof root.clearTimeout !== "function") {
+        root.clearTimeout = function() {
+        };
+      }
+      if (typeof root.setInterval !== "function") {
+        root.setInterval = function() {
+          return 0;
+        };
+      }
+      if (typeof root.clearInterval !== "function") {
+        root.clearInterval = function() {
+        };
+      }
       var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
       var B64REV = {};
       for (bi = 0; bi < B64.length; bi++) B64REV[B64[bi]] = bi;

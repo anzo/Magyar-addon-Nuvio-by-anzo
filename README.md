@@ -58,8 +58,17 @@ készülékeden tárolódik.
 Fejlesztőknek: a provider csomagok a `plugin/providers/` mappában
 vannak, forrásuk a `plugin/src/` alatt, a közös forrásmodulokkal
 együtt. Újraépítés: `node plugin/build.mjs` (esbuild kell hozzá).
-Teszt szimulált futtatóban:
+Teszt szimulált futtatóban (időzítők nélkül, a TV-s QuickJS
+környezetet utánozva):
 `node plugin/test/run.cjs plugin/providers/magyar-addon-osszes.js 438631 movie`.
+
+Hibakereséshez külön diagnosztikai provider is van, amely a
+készüléken mutatja meg, meddig jut el a kód (betöltés, időzítők,
+fetch, TMDB kulcs, metaadat-források elérése). Repository cím:
+
+```
+https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/plugin/manifest-diagnosztika.json
+```
 
 ## Telepítés (kiegészítő, saját üzemeltetés)
 
@@ -186,6 +195,25 @@ hibakezelés, valamint mind a 17 forrásmodul a forrásoldalak nyilvános
 szerkezete alapján készült.
 
 ## Változások
+
+### Bővítmény 1.0.6
+
+- A TV-s hiba valódi oka: a Nuvio TV-s QuickJS futtatója nem ad
+  `setTimeout`/`clearTimeout` függvényeket, mobilon/PC-n viszont
+  vannak. A közös forrásmodulok és a metaadat-feloldás minden kérés
+  előtt időzítőt indítanak, ezért TV-n az első ilyen hívás hibát
+  dobott, és a keresés még az első hálózati kérés előtt üres
+  eredménnyel tért vissza — ezért nem segített az 1.0.5 időkeret-
+  szűkítése sem. A bővítmény most pótolja a hiányzó időzítőket;
+  a keresési keretet továbbra is a források között ellenőrzi.
+- Új diagnosztikai provider külön repository címen
+  (`plugin/manifest-diagnosztika.json`), amely a készüléken
+  mutatja meg, meddig jut el a kód.
+- A tesztfuttató most időzítők nélkül szimulálja a TV-s
+  környezetet, hogy ez a hibaosztály ne térhessen vissza.
+- Frissítéshez a Bővítményeknél frissítsd a repositoryt; ha a
+  verzió nem vált 1.0.6-ra, töröld és add hozzá újra ugyanazt a
+  címet, majd kapcsold be a providert.
 
 ### Bővítmény 1.0.5
 

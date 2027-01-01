@@ -1,0 +1,29 @@
+{
+  "name": "Magyar Addon diagnosztika",
+  "version": "1.0.6",
+  "logo": "https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/logo.svg",
+  "scrapers": [
+    {
+      "id": "magyar-addon-diagnosztika",
+      "name": "Magyar Addon diagnosztika",
+      "description": "Hibakereső provider: megmutatja, meddig jut el a bővítmény kódja ezen a készüléken.",
+      "version": "1.0.6",
+      "author": "anzo",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/diagnosztika.js",
+      "enabled": true,
+      "hasSettings": true,
+      "formats": [
+        "mp4",
+        "m3u8"
+      ],
+      "logo": "https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/logo.svg",
+      "contentLanguage": [
+        "hu"
+      ]
+    }
+  ]
+}

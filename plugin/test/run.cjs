@@ -2,7 +2,7 @@
 /*
  * Bővítmény-teszt Node-ban, a Nuvio futtatóját szimulálva:
  * a provider fájlt vm-ben futtatjuk Buffer/URL/TextDecoder nélkül,
- * csak fetch, console és időzítők állnak rendelkezésre.
+ * csak fetch és console áll rendelkezésre, időzítők szándékosan nincsenek (TV-s QuickJS).
  *
  * Használat:
  *   node plugin/test/run.cjs [provider-fájl] [tmdbId] [movie|tv] [évad] [epizód]
@@ -28,10 +28,9 @@ async function main() {
   const sandbox = {
     console,
     fetch,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
+    // Időzítők szándékosan hiányoznak: a TV-s QuickJS futtató nem
+    // adja őket, mobilon/PC-n viszont vannak. Így a teszt azt a
+    // környezetet fedi, ahol a bővítmény korábban üresen tért vissza.
     SCRAPER_SETTINGS: process.env.TMDB_API_KEY ? { tmdbApiKey: process.env.TMDB_API_KEY } : {},
   };
   sandbox.globalThis = sandbox;

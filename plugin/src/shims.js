@@ -4,11 +4,34 @@
  * A forrásmodulok a szerveres változattal közösek, ezért néhány
  * Node/web API-t itt pótolunk, ha a futtató nem adja őket:
  * Buffer (base64/utf8/latin1), URL, URLSearchParams, TextDecoder,
- * AbortController/AbortSignal.timeout, atob/btoa, matchAll, flat stb.
+ * AbortController/AbortSignal.timeout, időzítők, atob/btoa, matchAll, flat stb.
  * Saját megvalósítás.
  */
 
 var root = typeof globalThis !== 'undefined' ? globalThis : this;
+
+// --- Időzítők --------------------------------------------------------------
+// A Nuvio TV-s QuickJS futtatója nem ad setTimeout/clearTimeout
+// függvényeket (mobilon/PC-n a React Native futtató adja őket).
+// A közös forrásmodulok és a metaadat-feloldás minden kérés előtt
+// időzítőt indítanak megszakításhoz: pótlás nélkül az első ilyen
+// hívás ReferenceError-t dob, a keresés még az első hálózati kérés
+// előtt üres eredménnyel tér vissza. Valódi időzítést itt nem tudunk
+// pótolni, ezért a pótlás nem hív vissza: a kérés a natív fetch
+// saját korlátjával fut végig, a keresési keretet a provider a
+// források között, eltelt idő alapján ellenőrzi.
+if (typeof root.setTimeout !== 'function') {
+  root.setTimeout = function () { return 0; };
+}
+if (typeof root.clearTimeout !== 'function') {
+  root.clearTimeout = function () {};
+}
+if (typeof root.setInterval !== 'function') {
+  root.setInterval = function () { return 0; };
+}
+if (typeof root.clearInterval !== 'function') {
+  root.clearInterval = function () {};
+}
 
 // --- base64 / utf8 segédek -------------------------------------------------
 var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';

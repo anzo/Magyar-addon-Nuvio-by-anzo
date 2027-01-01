@@ -41,7 +41,7 @@ const SOURCES = [
   ['sorozatcc', 'Sorozat.cc', 'sorozat.cc', 6000, "require('../../src/scrapers/sorozatcc').scrapeSorozatCc"],
 ];
 
-const VERSION = '1.0.5';
+const VERSION = '1.0.6';
 const LOGO = 'https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/logo.svg';
 
 function allEntrySource() {
@@ -151,7 +151,36 @@ writeFileSync(
   join(here, 'manifest-egyedi.json'),
   JSON.stringify(singleManifest, null, 2) + '\n'
 );
+// Diagnosztikai provider külön manifestben: TV-n is megmutatja,
+// meddig jut el a kód (betöltés, időzítők, fetch, TMDB kulcs).
+writeFileSync(join(entriesDir, 'diagnosztika.js'),
+  "'use strict';\nrequire('../src/diagnosztika');\n");
+bundle(join(entriesDir, 'diagnosztika.js'), join(providersDir, 'diagnosztika.js'));
+const diagnosticManifest = {
+  name: 'Magyar Addon diagnosztika',
+  version: VERSION,
+  logo: LOGO,
+  scrapers: [{
+    id: 'magyar-addon-diagnosztika',
+    name: 'Magyar Addon diagnosztika',
+    description: 'Hibakereső provider: megmutatja, meddig jut el a bővítmény kódja ezen a készüléken.',
+    version: VERSION,
+    author: 'anzo',
+    supportedTypes: ['movie', 'tv'],
+    filename: 'providers/diagnosztika.js',
+    enabled: true,
+    hasSettings: true,
+    formats: ['mp4', 'm3u8'],
+    logo: LOGO,
+    contentLanguage: ['hu'],
+  }],
+};
+writeFileSync(
+  join(here, 'manifest-diagnosztika.json'),
+  JSON.stringify(diagnosticManifest, null, 2) + '\n'
+);
+
 rmSync(entriesDir, { recursive: true, force: true });
 console.log(
-  `Kész: ${scrapers.length} összesített + ${singleScrapers.length} egyedi provider, plugin/manifest.json + plugin/manifest-egyedi.json`
+  `Kész: ${scrapers.length} összesített + ${singleScrapers.length} egyedi + diagnosztikai provider, plugin/manifest.json + plugin/manifest-egyedi.json + plugin/manifest-diagnosztika.json`
 );
