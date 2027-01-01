@@ -1016,12 +1016,13 @@
         "mesefilm",
         "onlinefilmek"
       ];
-      var TOTAL_BUDGET_MS = 13e3;
+      var TOTAL_BUDGET_MS = 28e3;
       var SOURCE_CAP_MS = 6e3;
-      var FIRST_TIER_COUNT = 7;
-      var ENOUGH_STREAMS = 8;
-      var ENOUGH_AFTER_MS = 6e3;
-      var ENOUGH_STREAMS_LATE = 2;
+      var ENOUGH_STREAMS = 14;
+      var ENOUGH_SOURCES = 3;
+      var ENOUGH_SOURCES_AFTER_MS = 14e3;
+      var TWO_SOURCES_AFTER_MS = 18e3;
+      var ONE_SOURCE_AFTER_MS = 2e4;
       function makeProvider2(selected) {
         const sourceDomains = {};
         for (const s of selected) sourceDomains[s.name] = s.domain;
@@ -1039,19 +1040,23 @@
                 return (pa < 0 ? 99 : pa) - (pb < 0 ? 99 : pb);
               });
               const all = [];
+              const sourcesWithResults = /* @__PURE__ */ new Set();
               for (let i = 0; i < active.length; i++) {
                 const source = active[i];
                 const elapsed = Date.now() - startedAt;
-                if (all.length >= ENOUGH_STREAMS) break;
                 if (elapsed >= TOTAL_BUDGET_MS) break;
-                if (all.length >= ENOUGH_STREAMS_LATE && elapsed >= ENOUGH_AFTER_MS) break;
-                if (all.length >= 1 && elapsed >= 8e3) break;
-                if (i >= FIRST_TIER_COUNT && all.length > 0) break;
+                if (all.length >= ENOUGH_STREAMS && sourcesWithResults.size >= ENOUGH_SOURCES) break;
+                if (sourcesWithResults.size >= 4 && all.length >= 6) break;
+                if (sourcesWithResults.size >= ENOUGH_SOURCES && all.length >= 10) break;
+                if (sourcesWithResults.size >= ENOUGH_SOURCES && elapsed >= ENOUGH_SOURCES_AFTER_MS) break;
+                if (sourcesWithResults.size >= 2 && elapsed >= TWO_SOURCES_AFTER_MS) break;
+                if (all.length >= 1 && elapsed >= ONE_SOURCE_AFTER_MS) break;
                 const remaining = TOTAL_BUDGET_MS - elapsed;
                 const capped = __spreadProps(__spreadValues({}, source), {
                   timeout: Math.min(source.timeout || SOURCE_CAP_MS, SOURCE_CAP_MS, remaining)
                 });
                 const found = yield runSource(capped, meta);
+                if (found.length) sourcesWithResults.add(source.id);
                 for (const stream of found) all.push(stream);
               }
               const seen = /* @__PURE__ */ new Set();

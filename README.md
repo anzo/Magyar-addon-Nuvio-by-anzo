@@ -196,6 +196,20 @@ szerkezete alapján készült.
 
 ## Változások
 
+### Bővítmény 1.0.7
+
+- Javítás arra, hogy TV-n csak Videa találatok jelentek meg több
+  ismert filmnél is. Ok: az 1.0.5 szűk kerete 2 találatnál már
+  6 másodperc után leállította a keresést, és lassú TV-n a
+  metaadat-feloldás plusz az első forrás (Videa) önmagában
+  túllépte ezt, így a többi forrás el sem indult. Most a leállás
+  a különböző források számától függ: legalább több forrást meg
+  kell próbálni, a teljes keret 28 másodperc. A keresés TV-n
+  ezért tovább tarthat, cserébe több forrás találata jelenik meg.
+- Frissítéshez a Bővítményeknél frissítsd a repositoryt; ha a
+  verzió nem vált 1.0.7-re, töröld és add hozzá újra ugyanazt a
+  címet, majd kapcsold be a providert.
+
 ### Bővítmény 1.0.6
 
 - A TV-s hiba valódi oka: a Nuvio TV-s QuickJS futtatója nem ad

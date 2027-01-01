@@ -45,19 +45,23 @@ const PRIORITY = [
   'videakid', 'jobbmintatv', 'sorozatcc', 'hdmozi',
   'filmeksorozatok', 'mediaklikk', 'mesefilm', 'onlinefilmek',
 ];
-// TV-n a keresés lassabb (gyengébb processzor, lassabb hálózat),
-// és a szinkron fetch miatt egyetlen lassú forrás is túllépheti a
-// Nuvio időkorlátját, miközben mobilon/PC-n ugyanez belefér.
-// Ezért szűk a keret: összesen 13 másodperc, forrásonként legfeljebb
-// 6 másodperc, és az első körben csak a 7 legmegbízhatóbb forrás
-// fut. Ha azok adtak találatot, nem várunk a többi 10-re; a
-// maradék csak akkor fut, ha az első kör üres volt.
-const TOTAL_BUDGET_MS = 13000;
+// Az 1.0.5 szűk kerete (13 mp, 2 találatnál 6 mp után leállás)
+// TV-n azt okozta, hogy csak az első forrás, a Videa találatai
+// jelentek meg: a metaadat-feloldás és a Videa keresése lassú
+// készüléken önmagában túllépte a 6 másodpercet, így a többi
+// forrás el sem indult, miközben mobilon/PC-n ugyanez belefért.
+// A valódi TV-s hiba az 1.0.6-ban javított hiányzó időzítő volt,
+// ezért a keret újra tágabb lehet, de a leállás nem a találatok
+// számától, hanem a különböző források számától függ: legalább
+// több forrást meg kell próbálni, mielőtt elégnek nyilvánítjuk
+// az eredményt.
+const TOTAL_BUDGET_MS = 28000;
 const SOURCE_CAP_MS = 6000;
-const FIRST_TIER_COUNT = 7;
-const ENOUGH_STREAMS = 8;
-const ENOUGH_AFTER_MS = 6000;
-const ENOUGH_STREAMS_LATE = 2;
+const ENOUGH_STREAMS = 14;
+const ENOUGH_SOURCES = 3;
+const ENOUGH_SOURCES_AFTER_MS = 14000;
+const TWO_SOURCES_AFTER_MS = 18000;
+const ONE_SOURCE_AFTER_MS = 20000;
 
 // selected: [{ id, name, domain, timeout, fn }]
 function makeProvider(selected) {
@@ -83,23 +87,28 @@ function makeProvider(selected) {
         });
 
       const all = [];
+      const sourcesWithResults = new Set();
       for (let i = 0; i < active.length; i++) {
         const source = active[i];
         const elapsed = Date.now() - startedAt;
-        if (all.length >= ENOUGH_STREAMS) break;
         if (elapsed >= TOTAL_BUDGET_MS) break;
-        if (all.length >= ENOUGH_STREAMS_LATE && elapsed >= ENOUGH_AFTER_MS) break;
-        if (all.length >= 1 && elapsed >= 8000) break;
-        // Első kör vége: ha a megbízható források adtak találatot,
-        // nem futtatjuk a maradékot, így TV-n is beleférünk a
-        // Nuvio időkorlátjába.
-        if (i >= FIRST_TIER_COUNT && all.length > 0) break;
+        // Csak akkor állunk le idő előtt, ha már több különböző
+        // forrás adott találatot. Egyetlen forrás (pl. a Videa
+        // több minősége) nem elég ok a leállásra, különben lassú
+        // TV-n megint csak az első forrás látszana.
+        if (all.length >= ENOUGH_STREAMS && sourcesWithResults.size >= ENOUGH_SOURCES) break;
+        if (sourcesWithResults.size >= 4 && all.length >= 6) break;
+        if (sourcesWithResults.size >= ENOUGH_SOURCES && all.length >= 10) break;
+        if (sourcesWithResults.size >= ENOUGH_SOURCES && elapsed >= ENOUGH_SOURCES_AFTER_MS) break;
+        if (sourcesWithResults.size >= 2 && elapsed >= TWO_SOURCES_AFTER_MS) break;
+        if (all.length >= 1 && elapsed >= ONE_SOURCE_AFTER_MS) break;
         const remaining = TOTAL_BUDGET_MS - elapsed;
         const capped = {
           ...source,
           timeout: Math.min(source.timeout || SOURCE_CAP_MS, SOURCE_CAP_MS, remaining),
         };
         const found = await runSource(capped, meta);
+        if (found.length) sourcesWithResults.add(source.id);
         for (const stream of found) all.push(stream);
       }
 

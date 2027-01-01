@@ -1,13 +1,13 @@
 {
   "name": "Magyar Addon bővítmény",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "logo": "https://raw.githubusercontent.com/anzo/Magyar-addon-Nuvio-by-anzo/refs/heads/main/logo.svg",
   "scrapers": [
     {
       "id": "magyar-addon-osszes",
       "name": "Magyar Addon (összes forrás)",
       "description": "17 magyar forrás egyben: magyar szinkronos filmek és sorozatok, szerver nélkül, a készüléken keresve.",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "author": "anzo",
       "supportedTypes": [
         "movie",
